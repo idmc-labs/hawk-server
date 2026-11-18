@@ -1,11 +1,11 @@
 ---
-# Source: devstack-example-helm/charts/app/templates/config/secret.yaml
+# Source: hawk-helm/charts/app/templates/config/secret.yaml
 kind: Secret
 apiVersion: v1
 metadata:
-  name: devstack-example-secret
+  name: hawk-secret
   labels:
-    app: devstack-example
+    app: hawk
     environment: ALPHA-1
     release: release-name
 type: Opaque
@@ -13,18 +13,18 @@ stringData:
   # secrets
 
 ---
-# Source: devstack-example-helm/charts/app/templates/config/configmap.yaml
+# Source: hawk-helm/charts/app/templates/config/configmap.yaml
 kind: ConfigMap
 apiVersion: v1
 metadata:
-  name: devstack-example-env-name
+  name: hawk-env-name
   labels:
-    app: devstack-example
+    app: hawk
     environment: ALPHA-1
     release: release-name
 data:
   # Configs
-  APP_DOMAIN: "https://example-1-api.alpha.example.com"
+  APP_DOMAIN: "https://hawk-1-api.alpha.example.com"
   APP_ENVIRONMENT: "alpha"
   APP_LOG_LEVEL: "INFO"
   APP_RELEASE: "SET-BY-CICD-TAG"
@@ -32,30 +32,27 @@ data:
   AWS_S3_MEDIA_BUCKET_NAME: "media"
   AWS_S3_REGION_NAME: "us-east-1"
   AWS_S3_STATIC_BUCKET_NAME: "static"
-  AWS_SES_REGION_NAME: "us-east-1"
   CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
   CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
-  DEFAULT_FROM_EMAIL: "Example <noreply@alpha.example.com>"
   DJANGO_DEBUG: "false"
   DJANGO_TIME_ZONE: "UTC"
-  EMAIL_BACKEND: "smtp"
   SENTRY_TRACES_SAMPLE_RATE: "1.0"
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/service.yaml
+# Source: hawk-helm/charts/app/templates/api/service.yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: ALPHA-1
     release: release-name
 spec:
   type: ClusterIP
   selector:
-    app: devstack-example
+    app: hawk
     component: api
   ports:
     - protocol: TCP
@@ -63,16 +60,16 @@ spec:
       targetPort: 8000
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/deployment.yaml
+# Source: hawk-helm/charts/app/templates/api/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: ALPHA-1
     release: release-name
@@ -80,15 +77,15 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: api
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: api
     spec:
       terminationGracePeriodSeconds: 38
@@ -130,11 +127,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "web"
@@ -183,31 +180,6 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
           lifecycle:
             preStop:
@@ -215,17 +187,17 @@ spec:
                 seconds: 8
 
 ---
-# Source: devstack-example-helm/charts/app/templates/worker-addons/deployment.yaml
+# Source: hawk-helm/charts/app/templates/worker-addons/deployment.yaml
 # Addon: beat
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-worker-beat
+  name: hawk-worker-beat
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: worker-addon
     addon: beat
     environment: ALPHA-1
@@ -237,16 +209,16 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: worker-addon
       addon: beat
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: worker-addon
         addon: beat
     spec:
@@ -279,11 +251,11 @@ spec:
               memory: 128Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
@@ -332,31 +304,6 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
             - name: BANJO_CELERY_HEARTBEAT_FILE
               value: "/var/run/celery/beat_heartbeat"
@@ -365,17 +312,17 @@ spec:
               name: celery-heartbeat
 
 ---
-# Source: devstack-example-helm/charts/app/templates/worker/deployment.yaml
+# Source: hawk-helm/charts/app/templates/worker/deployment.yaml
 # Queue: default
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-worker-default
+  name: hawk-worker-default
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: worker
     queue: default
     environment: ALPHA-1
@@ -384,16 +331,16 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: worker
       queue: default
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: worker
         queue: default
     spec:
@@ -434,11 +381,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
@@ -487,31 +434,6 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
             - name: BANJO_CELERY_HEARTBEAT_FILE
               value: "/var/run/celery/worker_heartbeat"
@@ -520,18 +442,18 @@ spec:
               name: celery-heartbeat
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: collect-static
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: devstack-example-collect-static
+  name: hawk-collect-static
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "20"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: collect-static
     environment: ALPHA-1
@@ -540,10 +462,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: collect-static
     spec:
@@ -564,11 +486,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -617,46 +539,21 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
 
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: db-migrate
 apiVersion: batch/v1
 kind: Job
 metadata:
-  generateName: devstack-example-db-migrate-
+  generateName: hawk-db-migrate-
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/sync-wave: "20"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: db-migrate
     environment: ALPHA-1
@@ -667,10 +564,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: db-migrate
     spec:
@@ -690,11 +587,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -743,47 +640,22 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
 
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: wait-for-resources
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: devstack-example-wait-for-resources
+  name: hawk-wait-for-resources
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: HookSucceeded
     argocd.argoproj.io/sync-wave: "10"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: wait-for-resources
     environment: ALPHA-1
@@ -792,10 +664,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
-        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: 8d32328ca5289be1008aa7b7fd8480953065acd90ef4912b21aa31236b4f1649
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: wait-for-resources
     spec:
@@ -819,11 +691,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -872,41 +744,16 @@ spec:
                 secretKeyRef:
                   key: POSTGRES_USER
                   name: tcpg-pg-credential
-            - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_HOST
-                  name: mailpit-smtp-config
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: mailpit-smtp-config
-            - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PORT
-                  name: mailpit-smtp-config
-            - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USER
-                  name: mailpit-smtp-config
-            - name: SMTP_USE_TLS
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_USE_TLS
-                  name: mailpit-smtp-config
             
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/ingress.yaml
+# Source: hawk-helm/charts/app/templates/api/ingress.yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: ALPHA-1
     release: release-name
@@ -915,13 +762,13 @@ metadata:
 spec:
   ingressClassName: "traefik"
   rules:
-    - host: "example-1-api.alpha.example.com"
+    - host: "hawk-1-api.alpha.example.com"
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: devstack-example-api
+                name: hawk-api
                 port:
                   number: 80

@@ -2,11 +2,10 @@
 app:
   api:
     ingress:
-      host: api.example.com
+      host: hawk.example.com
   env:
-    DEFAULT_FROM_EMAIL: "Example <noreply@example.com>"
-    AWS_S3_MEDIA_BUCKET_NAME: example-media
-    AWS_S3_STATIC_BUCKET_NAME: example-static
+    AWS_S3_MEDIA_BUCKET_NAME: hawk-media
+    AWS_S3_STATIC_BUCKET_NAME: hawk-static
   extraManifests:
     dragonfly:
       spec:
@@ -16,7 +15,7 @@ app:
     cnpg-object-store:
       spec:
         configuration:
-          destinationPath: "s3://example-db-backup/barman/prod"
+          destinationPath: "s3://hawk-db-backup/barman/prod"
     cnpg-cluster:
       spec:
         storage:

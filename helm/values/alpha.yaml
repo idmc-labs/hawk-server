@@ -1,6 +1,6 @@
-# tc-talos alpha: backing services from banjo-alpha-deps (tcpg, dragonfly, minio, mailpit),
+# tc-talos alpha: backing services from banjo-alpha-deps (tcpg, dragonfly, minio),
 # deployed in the same namespace by toggle-alpha-deploy. Layer over values.yaml.
-# toggle-alpha-deploy sets api.ingress.host and DEFAULT_FROM_EMAIL, and supplies
+# toggle-alpha-deploy sets api.ingress.host and supplies
 # DJANGO_SECRET_KEY either in an `extra-secrets` Secret (extraSecretsName in
 # values.yaml) or through `secrets` with `extraSecretsName: ""`.
 app:
@@ -10,8 +10,6 @@ app:
     APP_ENVIRONMENT: alpha
     CACHE_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/0"
     CELERY_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/1"
-    # SMTP_* come from the mailpit-smtp-config Secret below.
-    EMAIL_BACKEND: smtp
     SENTRY_TRACES_SAMPLE_RATE: "1.0"
     # Storage (S3): buckets in banjo-alpha-deps minio (minio.provisioning.buckets);
     # endpoint, region and keys come from the minio-s3-credential Secret below.
@@ -31,17 +29,6 @@ app:
       valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_USER}}
     POSTGRES_PASSWORD:
       valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_PASSWORD}}
-    # banjo-alpha-deps mailpit; key names match the app's.
-    SMTP_HOST:
-      valueFrom: {secretKeyRef: {name: mailpit-smtp-config, key: SMTP_HOST}}
-    SMTP_PORT:
-      valueFrom: {secretKeyRef: {name: mailpit-smtp-config, key: SMTP_PORT}}
-    SMTP_USER:
-      valueFrom: {secretKeyRef: {name: mailpit-smtp-config, key: SMTP_USER}}
-    SMTP_PASSWORD:
-      valueFrom: {secretKeyRef: {name: mailpit-smtp-config, key: SMTP_PASSWORD}}
-    SMTP_USE_TLS:
-      valueFrom: {secretKeyRef: {name: mailpit-smtp-config, key: SMTP_USE_TLS}}
     # banjo-alpha-deps minio; S3_ENDPOINT_URL is the public MinIO ingress URL, so
     # presigned URLs open in a browser.
     AWS_S3_ENDPOINT_URL:

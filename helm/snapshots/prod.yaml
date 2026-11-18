@@ -1,11 +1,11 @@
 ---
-# Source: devstack-example-helm/charts/app/templates/config/secret.yaml
+# Source: hawk-helm/charts/app/templates/config/secret.yaml
 kind: Secret
 apiVersion: v1
 metadata:
-  name: devstack-example-secret
+  name: hawk-secret
   labels:
-    app: devstack-example
+    app: hawk
     environment: PROD
     release: release-name
 type: Opaque
@@ -13,49 +13,46 @@ stringData:
   # secrets
 
 ---
-# Source: devstack-example-helm/charts/app/templates/config/configmap.yaml
+# Source: hawk-helm/charts/app/templates/config/configmap.yaml
 kind: ConfigMap
 apiVersion: v1
 metadata:
-  name: devstack-example-env-name
+  name: hawk-env-name
   labels:
-    app: devstack-example
+    app: hawk
     environment: PROD
     release: release-name
 data:
   # Configs
-  APP_DOMAIN: "https://api.example.com"
+  APP_DOMAIN: "https://hawk.example.com"
   APP_ENVIRONMENT: "production"
   APP_LOG_LEVEL: "INFO"
   APP_RELEASE: "SET-BY-CICD-TAG"
   AWS_S3_ENABLED: "true"
-  AWS_S3_MEDIA_BUCKET_NAME: "example-media"
+  AWS_S3_MEDIA_BUCKET_NAME: "hawk-media"
   AWS_S3_REGION_NAME: "us-east-1"
-  AWS_S3_STATIC_BUCKET_NAME: "example-static"
-  AWS_SES_REGION_NAME: "us-east-1"
+  AWS_S3_STATIC_BUCKET_NAME: "hawk-static"
   CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
   CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
-  DEFAULT_FROM_EMAIL: "Example <noreply@example.com>"
   DJANGO_DEBUG: "false"
   DJANGO_TIME_ZONE: "UTC"
-  EMAIL_BACKEND: "ses"
   SENTRY_TRACES_SAMPLE_RATE: "0.1"
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/service.yaml
+# Source: hawk-helm/charts/app/templates/api/service.yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: PROD
     release: release-name
 spec:
   type: ClusterIP
   selector:
-    app: devstack-example
+    app: hawk
     component: api
   ports:
     - protocol: TCP
@@ -63,16 +60,16 @@ spec:
       targetPort: 8000
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/deployment.yaml
+# Source: hawk-helm/charts/app/templates/api/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: PROD
     release: release-name
@@ -80,15 +77,15 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: api
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: api
     spec:
       terminationGracePeriodSeconds: 38
@@ -130,11 +127,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "web"
@@ -170,17 +167,17 @@ spec:
                 seconds: 8
 
 ---
-# Source: devstack-example-helm/charts/app/templates/worker-addons/deployment.yaml
+# Source: hawk-helm/charts/app/templates/worker-addons/deployment.yaml
 # Addon: beat
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-worker-beat
+  name: hawk-worker-beat
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: worker-addon
     addon: beat
     environment: PROD
@@ -192,16 +189,16 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: worker-addon
       addon: beat
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: worker-addon
         addon: beat
     spec:
@@ -234,11 +231,11 @@ spec:
               memory: 128Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
@@ -275,17 +272,17 @@ spec:
               name: celery-heartbeat
 
 ---
-# Source: devstack-example-helm/charts/app/templates/worker/deployment.yaml
+# Source: hawk-helm/charts/app/templates/worker/deployment.yaml
 # Queue: default
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: devstack-example-worker-default
+  name: hawk-worker-default
   annotations:
     argocd.argoproj.io/sync-wave: "30"
     reloader.stakater.com/auto: "true"
   labels:
-    app: devstack-example
+    app: hawk
     component: worker
     queue: default
     environment: PROD
@@ -294,16 +291,16 @@ spec:
   revisionHistoryLimit: 1
   selector:
     matchLabels:
-      app: devstack-example
+      app: hawk
       component: worker
       queue: default
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: worker
         queue: default
     spec:
@@ -344,11 +341,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
@@ -385,18 +382,18 @@ spec:
               name: celery-heartbeat
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: collect-static
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: devstack-example-collect-static
+  name: hawk-collect-static
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "20"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: collect-static
     environment: PROD
@@ -405,10 +402,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: collect-static
     spec:
@@ -429,11 +426,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -466,17 +463,17 @@ spec:
 
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: db-migrate
 apiVersion: batch/v1
 kind: Job
 metadata:
-  generateName: devstack-example-db-migrate-
+  generateName: hawk-db-migrate-
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/sync-wave: "20"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: db-migrate
     environment: PROD
@@ -487,10 +484,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: db-migrate
     spec:
@@ -510,11 +507,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -547,18 +544,18 @@ spec:
 
 
 ---
-# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: wait-for-resources
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: devstack-example-wait-for-resources
+  name: hawk-wait-for-resources
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: HookSucceeded
     argocd.argoproj.io/sync-wave: "10"
   labels:
-    app: devstack-example
+    app: hawk
     component: hook
     hookName: wait-for-resources
     environment: PROD
@@ -567,10 +564,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
-        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
       labels:
-        app: devstack-example
+        app: hawk
         component: hook
         hookName: wait-for-resources
     spec:
@@ -594,11 +591,11 @@ spec:
               memory: 256Mi
           envFrom:
             - secretRef:
-                name: devstack-example-secret
+                name: hawk-secret
             - secretRef:
                 name: extra-secrets
             - configMapRef:
-                name: devstack-example-env-name
+                name: hawk-env-name
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
@@ -630,13 +627,13 @@ spec:
             
 
 ---
-# Source: devstack-example-helm/charts/app/templates/api/ingress.yaml
+# Source: hawk-helm/charts/app/templates/api/ingress.yaml
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: devstack-example-api
+  name: hawk-api
   labels:
-    app: devstack-example
+    app: hawk
     component: api
     environment: PROD
     release: release-name
@@ -644,19 +641,19 @@ metadata:
     argocd.argoproj.io/sync-wave: "30"
 spec:
   rules:
-    - host: "api.example.com"
+    - host: "hawk.example.com"
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: devstack-example-api
+                name: hawk-api
                 port:
                   number: 80
 
 ---
-# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
 # Manifest: cnpg-cluster
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -680,7 +677,7 @@ spec:
     storageClass: local-path
 
 ---
-# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
 # Manifest: dragonfly
 apiVersion: dragonflydb.io/v1alpha1
 kind: Dragonfly
@@ -710,7 +707,7 @@ spec:
       storageClassName: local-path
 
 ---
-# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
 # Manifest: cnpg-object-store
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
@@ -718,7 +715,7 @@ metadata:
   name: aws-s3-store
 spec:
   configuration:
-    destinationPath: s3://example-db-backup/barman/prod
+    destinationPath: s3://hawk-db-backup/barman/prod
     s3Credentials:
       accessKeyId:
         key: ACCESS_KEY_ID
@@ -732,7 +729,7 @@ spec:
   retentionPolicy: 30d
 
 ---
-# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
 # Manifest: cnpg-scheduled-backup
 apiVersion: postgresql.cnpg.io/v1
 kind: ScheduledBackup

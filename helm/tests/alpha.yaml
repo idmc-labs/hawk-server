@@ -4,6 +4,4 @@ app:
   api:
     ingress:
       className: traefik
-      host: example-1-api.alpha.example.com
-  env:
-    DEFAULT_FROM_EMAIL: "Example <noreply@alpha.example.com>"
+      host: hawk-1-api.alpha.example.com

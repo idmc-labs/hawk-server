@@ -1,13 +1,13 @@
 apiVersion: v2
-name: devstack-example-helm
-description: Helm chart for the devstack-blueprints Django example
+name: hawk-helm
+description: Helm chart for hawk-server, the processing service that runs IDMC data-team jobs
 type: application
 # banjo-action replaces SET-BY-CICD when it publishes: with the image tag on branch
 # builds, with the short commit SHA on tag builds.
 version: 0.1.0-SET-BY-CICD
 appVersion: "0.1.0-SET-BY-CICD"
 sources:
-  - https://gitea.local.togglecorp.com/togglecorp/devstack-blueprints
+  - https://github.com/idmc-labs/hawk-server
 
 dependencies:
   - name: banjo-helm
