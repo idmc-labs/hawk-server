@@ -16,6 +16,8 @@ blueprint: django-v0.1.0-dev0
 
 Components used: core, storage, celery, sentry, helm, ci. Skipped: email (the project sends no email).
 
+Open items before production: [`CHECKLIST.md`](CHECKLIST.md).
+
 ## Layout
 
 ```
