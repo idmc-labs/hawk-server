@@ -1,0 +1,114 @@
+# Production-like base. Every deployment layers one target overlay on top:
+#   tc-talos prod:  values/operators.yaml (+ deploy-repo values)
+#   tc-talos alpha: values/alpha.yaml     (+ toggle-alpha-deploy values)
+# All keys sit under `app:`, the banjo-helm dependency alias in Chart.yaml.
+# Full key reference: banjo-helm chart/values.yaml at the version in Chart.yaml.
+app:
+  environment: PROD  # banjo-helm `environment` label; the app reads APP_ENVIRONMENT
+  # Short resource names. CronJob names must stay under 52 characters.
+  fullnameOverride: devstack-example
+
+  # banjo-action replaces both placeholders when it publishes the chart.
+  image:
+    name: SET-BY-CICD-IMAGE
+    tag: SET-BY-CICD-TAG
+    imagePullPolicy: IfNotPresent
+
+  api:
+    # gunicorn binds GUNICORN_BIND (default 0.0.0.0:8000).
+    containerPort: 8000
+    command: ["./scripts/run_web.sh"]
+    # Chart defaults: liveness /healthz/live/, readiness and startup /healthz/ready/
+    # (banjo-utils HealthProbeMiddleware).
+    probes:
+      enabled: true
+    ingress:
+      enabled: true
+      className:
+      host:  # per deployment; APP_DOMAIN below is built from it
+
+  worker:
+    queueDefaults:
+      # run_worker.sh appends each queue's celeryArgs to `celery -A main worker`.
+      commandPrefix: ["./scripts/run_worker.sh"]
+      # Celery drains running tasks on SIGTERM; set to the longest expected task run.
+      terminationGracePeriodSeconds: 120
+      extraEnv:
+        BANJO_CELERY_HEARTBEAT_FILE: /var/run/celery/worker_heartbeat
+      volumes:
+        celery-heartbeat: {emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+      volumeMounts:
+        celery-heartbeat: {mountPath: /var/run/celery}
+      probes:
+        enabled: true
+        liveness:
+          exec: {command: [banjo-celery-probe]}
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        startup:
+          exec: {command: [banjo-celery-probe]}
+          periodSeconds: 5
+          failureThreshold: 30
+    queues:
+      # NOTE: queue keys must be lowercase. No replicaCount: KEDA or the default (1) scales.
+      default:
+        enabled: true
+        celeryArgs: ["-Q", "default", "--concurrency", "2"]
+    addons:
+      beat:
+        enabled: true
+        command: ["./scripts/run_beat.sh"]
+        replicaCount: 1  # exactly one beat per deployment
+        strategy: {type: Recreate}
+        terminationGracePeriodSeconds: 30
+        extraEnv:
+          BANJO_CELERY_HEARTBEAT_FILE: /var/run/celery/beat_heartbeat
+        volumes:
+          celery-heartbeat: {emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        volumeMounts:
+          celery-heartbeat: {mountPath: /var/run/celery}
+        probes:
+          enabled: true
+          liveness:
+            # --max-age must exceed beat's longest tick (300 s).
+            exec: {command: [banjo-celery-probe, --max-age, "360"]}
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+  hooks:
+    jobs:
+      # db-migrate and collect-static keep the chart defaults (Sync hooks, wave 20).
+      wait-for-resources:
+        # One flag per backing service; same flags as scripts/run_web.sh.
+        command: ["./manage.py", "wait_for_resources", "--db", "--cache", "--celery-broker", "--s3"]
+
+  # Non-secret env: rendered into a ConfigMap (envFrom). String values are
+  # tpl-evaluated. Target overlays add POSTGRES_*, CACHE_REDIS_URL, CELERY_REDIS_URL.
+  # Variable reference: the Configuration table of each component doc.
+  env:
+    APP_ENVIRONMENT: production
+    APP_DOMAIN: "https://{{ .Values.api.ingress.host }}"
+    APP_RELEASE: "{{ .Values.image.tag }}"
+    DJANGO_DEBUG: "false"
+    DJANGO_TIME_ZONE: UTC
+    APP_LOG_LEVEL: INFO
+    # Email. smtp instead: EMAIL_BACKEND=smtp, SMTP_HOST, SMTP_PORT=587, SMTP_USE_TLS=true
+    # here and SMTP_USER, SMTP_PASSWORD in the extraSecretsName Secret.
+    EMAIL_BACKEND: ses
+    AWS_SES_REGION_NAME: us-east-1
+    # DEFAULT_FROM_EMAIL: per deployment (required)
+    # Sentry
+    SENTRY_TRACES_SAMPLE_RATE: "0.1"
+    # Storage (S3): AWS S3 buckets from Terraform (aws-accounts). The collect-static
+    # hook uploads static files to AWS_S3_STATIC_BUCKET_NAME.
+    AWS_S3_ENABLED: "true"
+    AWS_S3_REGION_NAME: us-east-1
+    # AWS_S3_MEDIA_BUCKET_NAME, AWS_S3_STATIC_BUCKET_NAME: per deployment (required)
+
+  # Secret env from a Secret managed outside this chart (SOPS + Kyverno on tc-talos).
+  # Keys: DJANGO_SECRET_KEY, SENTRY_DSN, AWS_SES_ACCESS_KEY_ID and
+  # AWS_SES_SECRET_ACCESS_KEY (or SMTP_USER and SMTP_PASSWORD), AWS_S3_ACCESS_KEY_ID
+  # and AWS_S3_SECRET_ACCESS_KEY.
+  extraSecretsName: extra-secrets

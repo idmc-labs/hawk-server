@@ -1,0 +1,6 @@
+.helm-charts/
+snapshots/
+tests/
+tests.yaml
+update-snapshots.sh
+values-local.yaml

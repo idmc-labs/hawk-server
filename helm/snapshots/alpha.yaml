@@ -1,0 +1,927 @@
+---
+# Source: devstack-example-helm/charts/app/templates/config/secret.yaml
+kind: Secret
+apiVersion: v1
+metadata:
+  name: devstack-example-secret
+  labels:
+    app: devstack-example
+    environment: ALPHA-1
+    release: release-name
+type: Opaque
+stringData:
+  # secrets
+
+---
+# Source: devstack-example-helm/charts/app/templates/config/configmap.yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: devstack-example-env-name
+  labels:
+    app: devstack-example
+    environment: ALPHA-1
+    release: release-name
+data:
+  # Configs
+  APP_DOMAIN: "https://example-1-api.alpha.example.com"
+  APP_ENVIRONMENT: "alpha"
+  APP_LOG_LEVEL: "INFO"
+  APP_RELEASE: "SET-BY-CICD-TAG"
+  AWS_S3_ENABLED: "true"
+  AWS_S3_MEDIA_BUCKET_NAME: "media"
+  AWS_S3_REGION_NAME: "us-east-1"
+  AWS_S3_STATIC_BUCKET_NAME: "static"
+  AWS_SES_REGION_NAME: "us-east-1"
+  CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
+  CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
+  DEFAULT_FROM_EMAIL: "Example <noreply@alpha.example.com>"
+  DJANGO_DEBUG: "false"
+  DJANGO_TIME_ZONE: "UTC"
+  EMAIL_BACKEND: "smtp"
+  SENTRY_TRACES_SAMPLE_RATE: "1.0"
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: devstack-example-api
+  labels:
+    app: devstack-example
+    component: api
+    environment: ALPHA-1
+    release: release-name
+spec:
+  type: ClusterIP
+  selector:
+    app: devstack-example
+    component: api
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: api
+    environment: ALPHA-1
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: api
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: api
+    spec:
+      terminationGracePeriodSeconds: 38
+      containers:
+        - name: api
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./scripts/run_web.sh
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          livenessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/live/
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 2
+          readinessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          startupProbe:
+            failureThreshold: 30
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "web"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 8
+
+---
+# Source: devstack-example-helm/charts/app/templates/worker-addons/deployment.yaml
+# Addon: beat
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-worker-beat
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: worker-addon
+    addon: beat
+    environment: ALPHA-1
+    release: release-name
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: worker-addon
+      addon: beat
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: worker-addon
+        addon: beat
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: beat
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./scripts/run_beat.sh
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+              - --max-age
+              - "360"
+            failureThreshold: 3
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/beat_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: devstack-example-helm/charts/app/templates/worker/deployment.yaml
+# Queue: default
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-worker-default
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: worker
+    queue: default
+    environment: ALPHA-1
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: worker
+      queue: default
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: worker
+        queue: default
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          command:
+            - ./scripts/run_worker.sh
+            - -Q
+            - default
+            - --concurrency
+            - "2"
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 6
+            periodSeconds: 20
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 30
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/worker_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: collect-static
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: devstack-example-collect-static
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: collect-static
+    environment: ALPHA-1
+    release: release-name
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: collect-static
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: collect-static
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - collectstatic
+            - --noinput
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: db-migrate
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: devstack-example-db-migrate-
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: db-migrate
+    environment: ALPHA-1
+    release: release-name
+spec:
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: db-migrate
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: db-migrate
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - migrate
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: wait-for-resources
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: devstack-example-wait-for-resources
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: "10"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: wait-for-resources
+    environment: ALPHA-1
+    release: release-name
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 3eb610b2e4f7c6a6584cfd541cb136c3dce42b917eff17787d4c36c8e77374d8
+        checksum/configmap: b305028135e05b1c9de2308bb13872a50d4ef16c53d4ebb34ece3dcd670520de
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: wait-for-resources
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: wait-for-resources
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - wait_for_resources
+            - --db
+            - --cache
+            - --celery-broker
+            - --s3
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_HOST
+                  name: mailpit-smtp-config
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PASSWORD
+                  name: mailpit-smtp-config
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_PORT
+                  name: mailpit-smtp-config
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USER
+                  name: mailpit-smtp-config
+            - name: SMTP_USE_TLS
+              valueFrom:
+                secretKeyRef:
+                  key: SMTP_USE_TLS
+                  name: mailpit-smtp-config
+            
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devstack-example-api
+  labels:
+    app: devstack-example
+    component: api
+    environment: ALPHA-1
+    release: release-name
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  ingressClassName: "traefik"
+  rules:
+    - host: "example-1-api.alpha.example.com"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: devstack-example-api
+                port:
+                  number: 80

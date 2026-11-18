@@ -1,0 +1,40 @@
+# Builds, tests and publishes through banjo-action: pushes the image and the helm chart
+# to ghcr.io; on a v*.*.* tag also creates the GitHub Release (git-cliff, fugit config).
+# Keep the inputs in sync with ci.yml.
+name: Publish
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+      - project/*
+    tags:
+      - "v*.*.*"
+
+permissions:
+  # write: the release job creates the GitHub Release on tags.
+  contents: write
+  # write: image and chart push to ghcr.io.
+  packages: write
+  # read: helm_publish finds the commit's PR for the provenance annotations.
+  pull-requests: read
+
+jobs:
+  pipeline:
+    uses: toggle-corp/banjo-action/.github/workflows/pipeline.yml@v0.5.1
+    with:
+      # Job: Test (docker compose)
+      docker__compose_file: docker-compose.yml
+      docker__compose_service_name: web
+      docker__wait_cmd: ./manage.py wait_for_resources --db --cache --celery-broker --s3
+      docker__migration_dummy_test: main.tests.test_fake.FakeTest
+      docker__run_graphql_check: true
+      docker__compose_test_cmd: ./scripts/run_tests.sh
+      # Job: Helm. helm patch releases change snapshot whitespace: bump with the alpine/helm tag in AGENTS.md.
+      helm__chart_directory: ./helm
+      helm__version: v4.2.4
+      # Publish
+      docker__push: true
+      helm__push: true
+      github_release__create: ${{ github.ref_type == 'tag' }}

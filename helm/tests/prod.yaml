@@ -1,0 +1,23 @@
+# Dummy values a real tc-talos prod deployment supplies (k8s-apps).
+app:
+  api:
+    ingress:
+      host: api.example.com
+  env:
+    DEFAULT_FROM_EMAIL: "Example <noreply@example.com>"
+    AWS_S3_MEDIA_BUCKET_NAME: example-media
+    AWS_S3_STATIC_BUCKET_NAME: example-static
+  extraManifests:
+    dragonfly:
+      spec:
+        snapshot:
+          persistentVolumeClaimSpec:
+            storageClassName: local-path
+    cnpg-object-store:
+      spec:
+        configuration:
+          destinationPath: "s3://example-db-backup/barman/prod"
+    cnpg-cluster:
+      spec:
+        storage:
+          storageClass: local-path

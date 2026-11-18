@@ -1,0 +1,29 @@
+# Pull request checks through banjo-action: commit lint, pre-commit, image build,
+# migration check, GraphQL schema check, tests, helm lint and snapshot check.
+# Nothing is pushed. Keep the inputs in sync with helm-publish.yml.
+name: CI
+
+on:
+  pull_request:
+
+# GitHub rejects a called workflow whose jobs request more than the caller grants,
+# also for jobs that `if` skips. banjo-action's helm_publish job requests these.
+permissions:
+  contents: read
+  packages: write
+  pull-requests: read
+
+jobs:
+  pipeline:
+    uses: toggle-corp/banjo-action/.github/workflows/pipeline.yml@v0.5.1
+    with:
+      # Job: Test (docker compose)
+      docker__compose_file: docker-compose.yml
+      docker__compose_service_name: web
+      docker__wait_cmd: ./manage.py wait_for_resources --db --cache --celery-broker --s3
+      docker__migration_dummy_test: main.tests.test_fake.FakeTest
+      docker__run_graphql_check: true
+      docker__compose_test_cmd: ./scripts/run_tests.sh
+      # Job: Helm. helm patch releases change snapshot whitespace: bump with the alpine/helm tag in AGENTS.md.
+      helm__chart_directory: ./helm
+      helm__version: v4.2.4

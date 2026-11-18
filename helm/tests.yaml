@@ -1,0 +1,9 @@
+# fugit helm-update-snapshots.sh: each key renders snapshots/<key>; its list is the
+# complete, ordered set of values files layered over values.yaml.
+tests:
+  prod.yaml:
+    - values/operators.yaml
+    - tests/prod.yaml
+  alpha.yaml:
+    - values/alpha.yaml
+    - tests/alpha.yaml

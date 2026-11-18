@@ -1,0 +1,750 @@
+---
+# Source: devstack-example-helm/charts/app/templates/config/secret.yaml
+kind: Secret
+apiVersion: v1
+metadata:
+  name: devstack-example-secret
+  labels:
+    app: devstack-example
+    environment: PROD
+    release: release-name
+type: Opaque
+stringData:
+  # secrets
+
+---
+# Source: devstack-example-helm/charts/app/templates/config/configmap.yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: devstack-example-env-name
+  labels:
+    app: devstack-example
+    environment: PROD
+    release: release-name
+data:
+  # Configs
+  APP_DOMAIN: "https://api.example.com"
+  APP_ENVIRONMENT: "production"
+  APP_LOG_LEVEL: "INFO"
+  APP_RELEASE: "SET-BY-CICD-TAG"
+  AWS_S3_ENABLED: "true"
+  AWS_S3_MEDIA_BUCKET_NAME: "example-media"
+  AWS_S3_REGION_NAME: "us-east-1"
+  AWS_S3_STATIC_BUCKET_NAME: "example-static"
+  AWS_SES_REGION_NAME: "us-east-1"
+  CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
+  CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
+  DEFAULT_FROM_EMAIL: "Example <noreply@example.com>"
+  DJANGO_DEBUG: "false"
+  DJANGO_TIME_ZONE: "UTC"
+  EMAIL_BACKEND: "ses"
+  SENTRY_TRACES_SAMPLE_RATE: "0.1"
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: devstack-example-api
+  labels:
+    app: devstack-example
+    component: api
+    environment: PROD
+    release: release-name
+spec:
+  type: ClusterIP
+  selector:
+    app: devstack-example
+    component: api
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: api
+    environment: PROD
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: api
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: api
+    spec:
+      terminationGracePeriodSeconds: 38
+      containers:
+        - name: api
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./scripts/run_web.sh
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          livenessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/live/
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 2
+          readinessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          startupProbe:
+            failureThreshold: 30
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "web"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 8
+
+---
+# Source: devstack-example-helm/charts/app/templates/worker-addons/deployment.yaml
+# Addon: beat
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-worker-beat
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: worker-addon
+    addon: beat
+    environment: PROD
+    release: release-name
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: worker-addon
+      addon: beat
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: worker-addon
+        addon: beat
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: beat
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./scripts/run_beat.sh
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+              - --max-age
+              - "360"
+            failureThreshold: 3
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/beat_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: devstack-example-helm/charts/app/templates/worker/deployment.yaml
+# Queue: default
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devstack-example-worker-default
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: devstack-example
+    component: worker
+    queue: default
+    environment: PROD
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: devstack-example
+      component: worker
+      queue: default
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: worker
+        queue: default
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          command:
+            - ./scripts/run_worker.sh
+            - -Q
+            - default
+            - --concurrency
+            - "2"
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 6
+            periodSeconds: 20
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 30
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/worker_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: collect-static
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: devstack-example-collect-static
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: collect-static
+    environment: PROD
+    release: release-name
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: collect-static
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: collect-static
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - collectstatic
+            - --noinput
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: db-migrate
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: devstack-example-db-migrate-
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: db-migrate
+    environment: PROD
+    release: release-name
+spec:
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: db-migrate
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: db-migrate
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - migrate
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+
+
+---
+# Source: devstack-example-helm/charts/app/templates/hooks/job.yaml
+# Hook: wait-for-resources
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: devstack-example-wait-for-resources
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: "10"
+  labels:
+    app: devstack-example
+    component: hook
+    hookName: wait-for-resources
+    environment: PROD
+    release: release-name
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: de9dcbf038e266c08711d8709921dec059b9b78d9f6515f6953b5071e0dad6c5
+        checksum/configmap: f1b5e8da465d217711f6965064475e4b88e048db6a8f90dcdc82d53f7856393d
+      labels:
+        app: devstack-example
+        component: hook
+        hookName: wait-for-resources
+    spec:
+      restartPolicy: "Never"
+      containers:
+        - name: wait-for-resources
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - wait_for_resources
+            - --db
+            - --cache
+            - --celery-broker
+            - --s3
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: devstack-example-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: devstack-example-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: dbname
+                  name: cnpg-pg-app
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: host
+                  name: cnpg-pg-app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: cnpg-pg-app
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: port
+                  name: cnpg-pg-app
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: cnpg-pg-app
+            
+
+---
+# Source: devstack-example-helm/charts/app/templates/api/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devstack-example-api
+  labels:
+    app: devstack-example
+    component: api
+    environment: PROD
+    release: release-name
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  rules:
+    - host: "api.example.com"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: devstack-example-api
+                port:
+                  number: 80
+
+---
+# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Manifest: cnpg-cluster
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: cnpg-pg
+spec:
+  backup: {}
+  enablePDB: true
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  instances: 3
+  monitoring:
+    enablePodMonitor: true
+  plugins:
+  - enabled: true
+    isWALArchiver: true
+    name: barman-cloud.cloudnative-pg.io
+    parameters:
+      barmanObjectName: aws-s3-store
+  storage:
+    size: 1Gi
+    storageClass: local-path
+
+---
+# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Manifest: dragonfly
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  labels:
+    app.kubernetes.io/name: dragonfly
+  name: dragonfly
+spec:
+  args:
+  - --dbfilename=mainSnapshot
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+  replicas: 2
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  snapshot:
+    cron: '*/5 * * * *'
+    persistentVolumeClaimSpec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+      storageClassName: local-path
+
+---
+# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Manifest: cnpg-object-store
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: aws-s3-store
+spec:
+  configuration:
+    destinationPath: s3://example-db-backup/barman/prod
+    s3Credentials:
+      accessKeyId:
+        key: ACCESS_KEY_ID
+        name: cnpg-barman-s3-creds
+      secretAccessKey:
+        key: ACCESS_SECRET_KEY
+        name: cnpg-barman-s3-creds
+    wal:
+      compression: gzip
+      maxParallel: 4
+  retentionPolicy: 30d
+
+---
+# Source: devstack-example-helm/charts/app/templates/extraManifests.yaml
+# Manifest: cnpg-scheduled-backup
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: backup-daily
+spec:
+  backupOwnerReference: self
+  cluster:
+    name: cnpg-pg
+  immediate: true
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+  schedule: 0 0 0 * * *
+  suspend: false

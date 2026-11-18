@@ -1,0 +1,9 @@
+# Dummy values a real tc-talos alpha deployment supplies (toggle-alpha-deploy).
+app:
+  environment: ALPHA-1
+  api:
+    ingress:
+      className: traefik
+      host: example-1-api.alpha.example.com
+  env:
+    DEFAULT_FROM_EMAIL: "Example <noreply@alpha.example.com>"

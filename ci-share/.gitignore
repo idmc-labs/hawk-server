@@ -1,0 +1,4 @@
+# banjo-action output (GraphQL schema check). Committed so the checkout owns the
+# directory and the container can write to it.
+*
+!.gitignore

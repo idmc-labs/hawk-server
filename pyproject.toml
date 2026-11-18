@@ -1,0 +1,95 @@
+[project]
+name = "hawk-server"
+version = "0.1.0"
+description = "Processing service that runs IDMC data-team jobs"
+requires-python = "==3.14.*"
+dependencies = [
+    "Django==5.2.19",
+    "django-environ==0.14.0",
+    "psycopg[binary]==3.3.9",
+    "redis==8.1.0",
+    "strawberry-graphql-django==0.96.3",
+    "gunicorn==27.0.1",
+    "uvicorn==0.54.0",
+    "uvicorn-worker==0.4.0",
+    "celery[redis]==5.7.0",
+    "django-storages[s3]==1.14.6",
+    "sentry-sdk==2.75.0",
+    "banjo-utils",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-django==4.14.0",
+    "pytest-cov==7.1.0",
+    "django-stubs==5.2.9",
+    "celery-types==0.26.0",
+    "pre-commit==4.7.0",
+    "ipython",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+banjo-utils = { git = "https://github.com/toggle-corp/banjo-utils.git", tag = "v0.3.0" }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "main.settings"
+python_files = ["test_*.py"]
+addopts = "--reuse-db --cov --cov-report=term-missing:skip-covered"
+
+[tool.coverage.run]
+branch = true
+source = ["."]
+omit = [
+    "*/migrations/*",
+    "manage.py",
+    "gunicorn.conf.py",
+    "main/asgi.py",
+    "main/wsgi.py",
+    "*/tests/*",
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+    "if typing.TYPE_CHECKING:",
+]
+
+[tool.ruff]
+line-length = 125
+target-version = "py314"
+extend-exclude = [
+    "**/migrations/*",
+]
+
+[tool.ruff.lint]
+extend-select = [
+    "I", "E", "F", "B", "A", "W", "DJ", "COM", "INT", "ISC", "ICN", "LOG", "G", "T20", "TID",
+    "PT", "Q", "RET", "SIM", "PTH", "UP", "ASYNC", "S", "PIE", "RSE", "FLY", "PGH", "PLE", "PLW",
+]
+ignore = [
+    "C901",
+    "COM812",
+    "DJ001",
+    "S101",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*.py" = ["S105", "S106"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"
+exclude = [
+    "**/__pycache__",
+    "**/migrations/*.py",
+    ".venv/",
+]
+typeCheckingMode = "standard"
+reportMissingImports = "error"
+reportImplicitOverride = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
