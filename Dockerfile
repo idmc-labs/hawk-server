@@ -20,9 +20,14 @@ ARG INSTALL_DEV_DEPS=true
 WORKDIR /code
 
 # git: uv fetches git-sourced dependencies (banjo-utils).
+# libgdal36, libgeos-c1t64, libproj25: GeoDjango runtime libraries (GDAL, GEOS, PROJ).
 # hadolint ignore=DL3008
 RUN apt-get update -y \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends \
+        git \
+        libgdal36 \
+        libgeos-c1t64 \
+        libproj25 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN --mount=type=cache,target=/root/.cache/uv \
