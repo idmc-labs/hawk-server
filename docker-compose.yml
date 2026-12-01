@@ -68,9 +68,11 @@ services:
 
   # The worker restarts when a Python file under apps/ or main/ changes (run_celery_dev).
   # Beat does not: `docker compose restart beat` after a schedule change.
+  # Two prefork processes instead of Celery's default of one per CPU; the shell or .env
+  # sets CELERY_DEV_CONCURRENCY.
   worker:
     <<: *server
-    command: ./scripts/dev/run_worker.sh
+    command: ./scripts/dev/run_worker.sh --concurrency ${CELERY_DEV_CONCURRENCY:-2}
     environment:
       <<: *server-env
       DJANGO_APP_TYPE: worker
