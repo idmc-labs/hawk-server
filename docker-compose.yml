@@ -12,38 +12,41 @@ x-server: &server
   env_file:
     - path: .env
       required: false
+  # Every value is ${KEY:-default} (an empty KEY gets the default) or, where an empty
+  # value means something, ${KEY-default} (only an unset KEY gets the default). The
+  # shell or .env overrides any of them.
   environment: &server-env
     CI: ${CI:-false}
     DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-insecure-local-dev-key}
     DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-UTC}
-    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS-*}
     APP_ENVIRONMENT: ${APP_ENVIRONMENT:-development}
     APP_DOMAIN: ${APP_DOMAIN:-http://localhost:8000}
     # Database
     POSTGRES_DB: ${POSTGRES_DB:-postgres}
     POSTGRES_USER: ${POSTGRES_USER:-postgres}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    POSTGRES_HOST: db
-    POSTGRES_PORT: 5432
+    POSTGRES_HOST: ${POSTGRES_HOST:-db}
+    POSTGRES_PORT: ${POSTGRES_PORT:-5432}
     # Cache
-    CACHE_REDIS_URL: redis://dragonfly:6379/0
+    CACHE_REDIS_URL: ${CACHE_REDIS_URL:-redis://dragonfly:6379/0}
     # Celery
-    CELERY_REDIS_URL: redis://dragonfly:6379/1
+    CELERY_REDIS_URL: ${CELERY_REDIS_URL:-redis://dragonfly:6379/1}
     CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
     # Storage: SeaweedFS (s3 service). The app reaches it at http://s3:8333; file URLs
     # use AWS_S3_PUBLIC_ENDPOINT_URL, which a browser on the docker host can open.
     AWS_S3_ENABLED: ${AWS_S3_ENABLED:-true}
-    AWS_S3_ENDPOINT_URL: http://s3:8333
-    AWS_S3_PUBLIC_ENDPOINT_URL: ${AWS_S3_PUBLIC_ENDPOINT_URL:-http://localhost:8333}
-    AWS_S3_ACCESS_KEY_ID: devaccesskey
-    AWS_S3_SECRET_ACCESS_KEY: devsecretkey
-    AWS_S3_MEDIA_BUCKET_NAME: media
-    AWS_S3_STATIC_BUCKET_NAME: static
-    # Sentry: empty DSN skips init
-    SENTRY_DSN: ${SENTRY_DSN:-}
+    AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL-http://s3:8333}
+    AWS_S3_PUBLIC_ENDPOINT_URL: ${AWS_S3_PUBLIC_ENDPOINT_URL-http://localhost:8333}
+    AWS_S3_ACCESS_KEY_ID: ${AWS_S3_ACCESS_KEY_ID-devaccesskey}
+    AWS_S3_SECRET_ACCESS_KEY: ${AWS_S3_SECRET_ACCESS_KEY-devsecretkey}
+    AWS_S3_MEDIA_BUCKET_NAME: ${AWS_S3_MEDIA_BUCKET_NAME:-media}
+    AWS_S3_STATIC_BUCKET_NAME: ${AWS_S3_STATIC_BUCKET_NAME:-static}
+    # Sentry: an empty DSN skips init
+    SENTRY_DSN: ${SENTRY_DSN-}
     # gunicorn: reload on code change in local dev
-    GUNICORN_CMD_ARGS: ${GUNICORN_CMD_ARGS:---reload --workers=1}
+    GUNICORN_CMD_ARGS: ${GUNICORN_CMD_ARGS---reload --workers=1}
   volumes:
     - ./:/code
     # banjo-action sets COMPOSE_CI_SHARE_DIR and reads the GraphQL schema it writes here.
@@ -80,9 +83,9 @@ services:
   db:
     image: postgis/postgis:18-3.6
     environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -108,9 +111,9 @@ services:
     image: chrislusf/seaweedfs:4.53
     command: ["mini", "-dir=/data", "-s3.config=/etc/seaweedfs/s3.json"]
     environment:
-      AWS_ACCESS_KEY_ID: devaccesskey
-      AWS_SECRET_ACCESS_KEY: devsecretkey
-      S3_BUCKET: media,static
+      AWS_ACCESS_KEY_ID: ${AWS_S3_ACCESS_KEY_ID:-devaccesskey}
+      AWS_SECRET_ACCESS_KEY: ${AWS_S3_SECRET_ACCESS_KEY:-devsecretkey}
+      S3_BUCKET: ${AWS_S3_MEDIA_BUCKET_NAME:-media},${AWS_S3_STATIC_BUCKET_NAME:-static}
     configs:
       - source: s3-config
         target: /etc/seaweedfs/s3.json
@@ -131,4 +134,4 @@ volumes:
 configs:
   s3-config:
     content: |
-      {"identities": [{"name": "anonymous", "actions": ["Read:static"]}]}
+      {"identities": [{"name": "anonymous", "actions": ["Read:${AWS_S3_STATIC_BUCKET_NAME:-static}"]}]}
