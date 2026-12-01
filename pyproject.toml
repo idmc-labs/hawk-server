@@ -33,7 +33,7 @@ dev = [
 package = false
 
 [tool.uv.sources]
-banjo-utils = { git = "https://github.com/toggle-corp/banjo-utils.git", tag = "v0.3.0" }
+banjo-utils = { git = "https://github.com/toggle-corp/banjo-utils.git", rev = "8088e8c03fce9fd9d3064e4f8e0c5ec544da4a19" }
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "main.settings"
