@@ -3,13 +3,13 @@ from django.contrib.auth import aauthenticate, alogin, alogout
 
 from main.graphql.context import Info
 
-from .types import UserType
+from .types import UserMeType
 
 
 @strawberry.type
 class Mutation:
     @strawberry.mutation(description="Start a Django session. Returns null when the credentials are invalid.")
-    async def login(self, info: Info, email: str, password: str) -> UserType | None:
+    async def login(self, info: Info, email: str, password: str) -> UserMeType | None:
         request = info.context.request
         user = await aauthenticate(request, username=email, password=password)
         if user is None:

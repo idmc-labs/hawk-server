@@ -39,10 +39,10 @@ class NotesTest(TestCase):
         self.client.force_login(self.user)
 
         content = self.query_check(CREATE_NOTE, {"data": {"title": "Hi", "body": "First"}})
-        assert content["data"]["createNote"] == {"title": "Hi", "body": "First", "owner": {"email": "user@example.com"}}
+        assert content["data"]["createNote"] == {"title": "Hi", "body": "First", "owner": {"email": "us**@e******.com"}}
 
         content = self.query_check(NOTES)
-        assert content["data"]["notes"] == [{"title": "Hi", "body": "First", "owner": {"email": "user@example.com"}}]
+        assert content["data"]["notes"] == [{"title": "Hi", "body": "First", "owner": {"email": "us**@e******.com"}}]
 
     def test_create_note_with_attachment(self) -> None:
         self.client.force_login(self.user)

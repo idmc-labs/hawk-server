@@ -15,7 +15,7 @@ scalar DateTime
 
 type Mutation {
   """Start a Django session. Returns null when the credentials are invalid."""
-  login(email: String!, password: String!): UserType
+  login(email: String!, password: String!): UserMeType
 
   """End the current Django session."""
   logout: Boolean!
@@ -45,7 +45,7 @@ type NoteType {
 
 type Query {
   """Current session user, or null when not logged in."""
-  me: UserType
+  me: UserMeType
 
   """Notes owned by the current user."""
   notes: [NoteType!]! @isAuthenticated
@@ -54,8 +54,21 @@ type Query {
 """Represents a file upload."""
 scalar Upload
 
-type UserType {
+"""The session user, with the full email and account flags."""
+type UserMeType {
   id: ID!
   email: String!
   displayName: String!
+  isStaff: Boolean!
+  isSuperuser: Boolean!
+  dateJoined: DateTime!
+}
+
+"""A user as other users see them. The email is masked."""
+type UserType {
+  id: ID!
+  displayName: String!
+
+  """Masked email, e.g. `ay*******@t*********.com`."""
+  email: String!
 }

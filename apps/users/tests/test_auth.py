@@ -5,7 +5,7 @@ from main.testing import TestCase
 
 LOGIN = """
 mutation Login($email: String!, $password: String!) {
-  login(email: $email, password: $password) { id email }
+  login(email: $email, password: $password) { id email isStaff isSuperuser }
 }
 """
 
@@ -22,7 +22,12 @@ class AuthTest(TestCase):
         assert self.query_check(ME)["data"]["me"] is None
 
         content = self.query_check(LOGIN, {"email": "user@example.com", "password": "pass-123-word"})
-        assert content["data"]["login"]["email"] == "user@example.com"
+        assert content["data"]["login"] == {
+            "id": str(self.user.pk),
+            "email": "user@example.com",
+            "isStaff": False,
+            "isSuperuser": False,
+        }
         assert self.query_check(ME)["data"]["me"] == {"email": "user@example.com"}
 
         assert self.query_check("mutation { logout }")["data"]["logout"] is True
