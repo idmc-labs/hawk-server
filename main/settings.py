@@ -32,6 +32,7 @@ env = environ.Env(
     POSTGRES_PASSWORD=str,
     POSTGRES_HOST=str,
     POSTGRES_PORT=(int, 5432),
+    POSTGRES_SSLMODE=(str, "prefer"),  # libpq sslmode: prefer, require, verify-full, ...
     # Cache (Redis protocol; Dragonfly in every target)
     CACHE_REDIS_URL=str,  # redis://dragonfly:6379/0
     # Celery broker and result backend (Redis protocol; Dragonfly in every target)
@@ -127,6 +128,7 @@ DATABASES = {
         "PASSWORD": env.str("POSTGRES_PASSWORD"),
         "HOST": env.str("POSTGRES_HOST"),
         "PORT": env.int("POSTGRES_PORT"),
+        "OPTIONS": {"sslmode": env.str("POSTGRES_SSLMODE")},
     },
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

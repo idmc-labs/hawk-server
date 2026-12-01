@@ -1,7 +1,10 @@
 import contextlib
 import json
+import os
+import runpy
 import typing
 from collections.abc import Iterator
+from pathlib import Path
 from unittest import mock
 
 import sentry_sdk
@@ -111,3 +114,18 @@ def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]
             global_scope = sentry_sdk.get_global_scope()
             global_scope.set_client(None)
             global_scope.remove_tag("app_type")
+
+
+def settings_from_env(**environ: str | None) -> dict[str, typing.Any]:
+    """Run `main/settings.py` again with `environ` applied and return its module globals.
+
+    A `None` value removes the variable. `SENTRY_DSN` is empty during the run, so Sentry is not
+    initialized again. `os.environ` is restored on return; the loaded Django settings stay as they are.
+    """
+    with mock.patch.dict(os.environ, {"SENTRY_DSN": ""}):
+        for name, value in environ.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        return runpy.run_path(str(Path(__file__).with_name("settings.py")))
