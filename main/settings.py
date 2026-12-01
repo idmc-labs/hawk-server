@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 import environ
 from django.core.exceptions import ImproperlyConfigured
 
+from main.cronjobs import BEAT_SCHEDULES, SENTRY_MONITOR_CONFIGS, CeleryQueue
 from main.logging import log_render_extra_context
 from main.sentry import init_sentry
 
@@ -39,6 +40,7 @@ env = environ.Env(
     # Sentry
     SENTRY_DSN=(str, ""),  # Empty: Sentry is not initialized
     SENTRY_TRACES_SAMPLE_RATE=(float, 0.0),  # 0.0 to 1.0; /healthz/* requests are never sampled
+    SENTRY_MONITOR_CELERY_BEAT_TASKS=(bool, True),  # Sentry Crons check-ins for the beat jobs in main/cronjobs.py
     # Storage (S3). false: local filesystem under .data/
     AWS_S3_ENABLED=(bool, False),
     AWS_S3_ENDPOINT_URL=(str, ""),  # Empty: AWS S3 for AWS_S3_REGION_NAME
@@ -143,7 +145,7 @@ CELERY_BROKER_URL = env.str("CELERY_REDIS_URL")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TIMEZONE = env.str("DJANGO_TIME_ZONE")
-CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_TASK_DEFAULT_QUEUE = CeleryQueue.default.name
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_SOFT_TIME_LIMIT = 30 * 60
@@ -151,12 +153,8 @@ CELERY_TASK_TIME_LIMIT = 35 * 60
 # Touches $BANJO_CELERY_HEARTBEAT_FILE (default /tmp/celery_beat_heartbeat) after each tick; banjo-celery-probe reads it.
 CELERY_BEAT_SCHEDULER = "banjo_utils.celery_health.persistent.HeartbeatPersistentScheduler"
 CELERY_BEAT_SCHEDULE_FILENAME = str(Path(tempfile.gettempdir()) / "celerybeat-schedule")
-CELERY_BEAT_SCHEDULE = {
-    "notes-count": {
-        "task": "apps.notes.tasks.count_notes",
-        "schedule": 60.0,  # seconds
-    },
-}
+# Jobs are defined in SCHEDULES in main/cronjobs.py.
+CELERY_BEAT_SCHEDULE = BEAT_SCHEDULES
 
 # Auth
 AUTH_USER_MODEL = "users.User"
@@ -263,4 +261,6 @@ SENTRY_ENABLED = init_sentry(
     release=env.str("APP_RELEASE"),
     app_type=APP_TYPE,
     traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE"),
+    monitor_beat_tasks=env.bool("SENTRY_MONITOR_CELERY_BEAT_TASKS"),
+    cron_monitor_configs=SENTRY_MONITOR_CONFIGS,
 )

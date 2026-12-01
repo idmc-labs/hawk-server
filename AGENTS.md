@@ -21,7 +21,7 @@ Open items before production: [`CHECKLIST.md`](CHECKLIST.md).
 ## Layout
 
 ```
-main/                 settings, urls, asgi, wsgi, celery, sentry, graphql/ (schema), testing.py, tests/
+main/                 settings, urls, asgi, wsgi, celery, cronjobs (beat schedule), sentry, logging, graphql/ (schema), testing.py, tests/
 apps/users/           custom User (email login), session auth mutations, admin
 apps/common/          graphql_schema management command, PostGIS extension migration
 apps/notes/           placeholder app (model, GraphQL, notes-count periodic task); remove when the first own app lands

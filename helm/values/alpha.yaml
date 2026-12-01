@@ -11,6 +11,8 @@ app:
     CACHE_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/0"
     CELERY_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/1"
     SENTRY_TRACES_SAMPLE_RATE: "1.0"
+    # No Sentry Crons check-ins: a stopped alpha beat would open missed-run issues.
+    SENTRY_MONITOR_CELERY_BEAT_TASKS: "false"
     # Storage (S3): buckets in banjo-alpha-deps minio (minio.provisioning.buckets);
     # endpoint, region and keys come from the minio-s3-credential Secret below.
     AWS_S3_MEDIA_BUCKET_NAME: media

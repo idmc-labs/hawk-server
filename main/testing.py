@@ -9,6 +9,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase as BaseTestCase
 from django.test import override_settings
 from sentry_sdk.envelope import Envelope
+from sentry_sdk.integrations.celery import beat as sentry_celery_beat
 from sentry_sdk.transport import Transport
 
 from main.graphql.schema import UPLOAD_PREFLIGHT_HEADER
@@ -79,7 +80,8 @@ class _ListTransport(Transport):
 def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]:
     """Run `init_sentry()` with a transport that appends every envelope to the yielded list.
 
-    Nothing is sent. On exit the SDK is inactive again, as in a process without `SENTRY_DSN`.
+    Nothing is sent. On exit the SDK is inactive again, as in a process without `SENTRY_DSN`, and
+    sentry-sdk's beat monitor config function is restored.
     """
     envelopes: list[Envelope] = []
     sdk_init = sentry_sdk.init
@@ -93,9 +95,14 @@ def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]
         "release": "",
         "app_type": "test",
         "traces_sample_rate": 0.0,
+        "monitor_beat_tasks": False,
+        "cron_monitor_configs": {},
         **init_sentry_kwargs,
     }
-    with mock.patch("sentry_sdk.init", side_effect=init_with_list_transport):
+    with (
+        mock.patch.object(sentry_celery_beat, "_get_monitor_config", sentry_celery_beat._get_monitor_config),
+        mock.patch("sentry_sdk.init", side_effect=init_with_list_transport),
+    ):
         init_sentry(**kwargs)
         try:
             yield envelopes

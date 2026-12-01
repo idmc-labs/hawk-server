@@ -5,7 +5,7 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 ## Code
 
 - [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` queue in `helm/values.yaml` are placeholders. Set the grace period from hawk's longest job and the concurrency from its CPU and memory use, then regenerate the helm snapshots.
-- [ ] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry and the `notes-count` beat schedule in `main/settings.py`, and its query and mutation imports in `main/graphql/schema.py`. Then regenerate `schema.graphql` and update the helm snapshots if they change.
+- [ ] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry in `main/settings.py`, its query and mutation imports in `main/graphql/schema.py`, and the `notes-count` job in `main/cronjobs.py`. Then regenerate `schema.graphql` and the helm snapshots if they change, and run the tests.
 - [ ] Setup PR only: remove the temporary `feat/blueprint-setup` trigger from `.github/workflows/helm-publish.yml` before merging. The triggers are `develop`, `project/*`, `v*.*.*` tags and `workflow_dispatch`; later changes are tested with `gh workflow run helm-publish.yml --ref` and the branch name.
 - [ ] Helm targets: hawk deploys to tc-talos alpha and AWS (EKS + RDS). When the chart moves to those targets, drop the prod target: `values/operators.yaml` (CloudNativePG, whose PostgreSQL image has no PostGIS), `tests/prod.yaml` and `snapshots/prod.yaml`.
 
@@ -22,6 +22,7 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 - [ ] Secret `extra-secrets` (name set by `extraSecretsName` in `helm/values.yaml`) with `DJANGO_SECRET_KEY`, `SENTRY_DSN`, and `AWS_S3_ACCESS_KEY_ID` and `AWS_S3_SECRET_ACCESS_KEY` when the target uses static keys. On alpha only `DJANGO_SECRET_KEY` is required.
 - [ ] Sentry project for hawk-server; its DSN goes in `SENTRY_DSN`.
+- [ ] Sentry alert rules for the issues of the Crons monitors, one per beat job, on targets where `SENTRY_MONITOR_CELERY_BEAT_TASKS` is not `false`.
 - [ ] Ingress host in `app.api.ingress.host`, plus `app.api.ingress.className`. `APP_DOMAIN` is built from the host.
 - [ ] PostgreSQL database with backups.
 - [ ] PostGIS available on that database. `migrate` runs `CREATE EXTENSION IF NOT EXISTS postgis` (migration `common.0001_postgis`), which needs a role allowed to create the extension, unless it already exists.
