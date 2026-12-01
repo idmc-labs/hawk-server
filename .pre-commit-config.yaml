@@ -41,6 +41,20 @@ repos:
     hooks:
       - id: pyright
 
+  # Scans every tracked file as staged (the git index), so stage new files first. On a
+  # clean checkout, such as CI, that is the whole tree. The files are copied out of the
+  # index so `gitleaks dir` skips untracked and ignored ones (.venv, coverage files).
+  # Config: .gitleaks.toml and .gitleaksignore, read from the copy.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: gitleaks (tracked files)
+        entry: >-
+          bash -c 'tmp=$(mktemp -d) && trap "rm -rf \"$tmp\"" EXIT &&
+          git checkout-index --all --prefix="$tmp/" && cd "$tmp" &&
+          gitleaks dir --redact --verbose --no-banner .'
+
   - repo: https://github.com/crate-ci/typos
     rev: v1.52.2
     hooks:
