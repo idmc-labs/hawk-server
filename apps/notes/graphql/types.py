@@ -2,11 +2,14 @@ import typing
 
 import strawberry
 import strawberry_django
-from django.db.models import QuerySet
 
 from apps.notes.models import Note
 from apps.users.graphql.types import UserType
-from main.graphql.context import Info
+
+if typing.TYPE_CHECKING:
+    from django.db.models import QuerySet
+
+    from main.graphql.context import Info
 
 
 @strawberry_django.type(Note)

@@ -2,7 +2,6 @@ import inspect
 import itertools
 import typing
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -10,7 +9,6 @@ from banjo_utils.celery_health.persistent import HeartbeatPersistentScheduler
 from celery.schedules import crontab, schedule
 from django.conf import settings
 from kombu import Queue
-from sentry_sdk.envelope import Envelope
 from sentry_sdk.integrations.celery import beat as sentry_celery_beat
 
 from main.celery import app as celery_app
@@ -26,6 +24,11 @@ from main.cronjobs import (
 )
 from main.sentry import sdk_get_monitor_config
 from main.testing import capture_sentry
+
+if typing.TYPE_CHECKING:
+    from pathlib import Path
+
+    from sentry_sdk.envelope import Envelope
 
 # Long enough to hold two runs of a monthly crontab.
 WINDOW = timedelta(days=62)
@@ -155,10 +158,10 @@ def test_sentry_sdk_monitor_config_hook() -> None:
     When this fails after a sentry-sdk upgrade, check sentry_sdk/integrations/celery/beat.py for a
     public per-monitor option or the new function, then update main/sentry.py.
     """
-    assert sdk_get_monitor_config is sentry_celery_beat._get_monitor_config
+    assert sdk_get_monitor_config is sentry_celery_beat._get_monitor_config  # pyright: ignore[reportPrivateUsage]
     assert list(inspect.signature(sdk_get_monitor_config).parameters) == ["celery_schedule", "app", "monitor_name"]
     # Looked up by global name at call time, so replacing the module attribute takes effect.
-    assert "_get_monitor_config" in sentry_celery_beat._apply_crons_data_to_schedule_entry.__code__.co_names
+    assert "_get_monitor_config" in sentry_celery_beat._apply_crons_data_to_schedule_entry.__code__.co_names  # pyright: ignore[reportPrivateUsage]
 
 
 def test_beat_tick_sends_check_in_with_job_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -202,12 +205,12 @@ def test_beat_tick_without_sentry(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_unsupported_schedule_sends_no_check_in() -> None:
     with capture_sentry(monitor_beat_tasks=True, cron_monitor_configs={"short": {"max_runtime": 1}}):
         # sentry-sdk does not support intervals below a minute and returns an empty config.
-        assert sentry_celery_beat._get_monitor_config(schedule(timedelta(seconds=30)), celery_app, "short") == {}
-    assert sentry_celery_beat._get_monitor_config is sdk_get_monitor_config
+        assert sentry_celery_beat._get_monitor_config(schedule(timedelta(seconds=30)), celery_app, "short") == {}  # pyright: ignore[reportPrivateUsage]
+    assert sentry_celery_beat._get_monitor_config is sdk_get_monitor_config  # pyright: ignore[reportPrivateUsage]
 
 
 def test_worker_sends_ok_check_in() -> None:
-    headers = {
+    headers: dict[str, typing.Any] = {
         "sentry-monitor-slug": TEST_JOB_NAME,
         "sentry-monitor-config": {"checkin_margin": 2},
         "sentry-monitor-check-in-id": "abc123",

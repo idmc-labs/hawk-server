@@ -13,9 +13,10 @@ ME = "query { me { email } }"
 
 
 class AuthTest(TestCase):
+    @classmethod
     @typing.override
-    def setUp(self) -> None:
-        self.user = User.objects.create_user(email="user@example.com", password="pass-123-word")
+    def setUpTestData(cls) -> None:
+        cls.user = User.objects.create_user(email="user@example.com", password="pass-123-word")
 
     def test_login_starts_session(self) -> None:
         assert self.query_check(ME)["data"]["me"] is None

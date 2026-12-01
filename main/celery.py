@@ -4,6 +4,7 @@ from logging.config import dictConfig
 from banjo_utils.celery_health.worker import setup_worker_heartbeat
 from celery import Celery
 from celery.signals import setup_logging
+from django.conf import settings
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "main.settings")
 
@@ -19,6 +20,4 @@ setup_worker_heartbeat(app)
 @setup_logging.connect
 def setup_django_logging(**_: object) -> None:
     """Configure worker and beat logging from Django's LOGGING instead of Celery's handlers."""
-    from django.conf import settings
-
     dictConfig(settings.LOGGING)

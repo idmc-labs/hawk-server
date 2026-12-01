@@ -4,8 +4,10 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from .models import User
 
 
+# django-stubs bounds UserAdmin to AbstractUser; Django's UserAdmin works with any user model
+# whose fields its fieldsets name.
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(BaseUserAdmin[User]):  # pyright: ignore[reportInvalidTypeArguments]
     list_display = ("email", "display_name", "is_active", "is_staff")
     list_filter = ("is_active", "is_staff", "is_superuser")
     search_fields = ("email", "display_name")

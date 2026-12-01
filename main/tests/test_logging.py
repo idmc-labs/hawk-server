@@ -3,17 +3,21 @@ import logging
 import re
 import threading
 import typing
-from collections.abc import Iterator
 
 import pytest
-from sentry_sdk.envelope import Envelope
 
 from main.logging import log_extra
-from main.sentry import SentryTag
 from main.testing import capture_sentry
 
+if typing.TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from sentry_sdk.envelope import Envelope
+
+    from main.sentry import SentryTag
+
 # A tag name SentryTag does not define, so the test does not depend on the project's tags.
-TEST_TAG = typing.cast(SentryTag, "test_tag")
+TEST_TAG = typing.cast("SentryTag", "test_tag")
 
 LINE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4} (?P<thread>\S+)/INFO apps\.test: (?P<rest>.*)$")
 

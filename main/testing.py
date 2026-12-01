@@ -3,20 +3,23 @@ import json
 import os
 import runpy
 import typing
-from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
 import sentry_sdk
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase as BaseTestCase
 from django.test import override_settings
-from sentry_sdk.envelope import Envelope
 from sentry_sdk.integrations.celery import beat as sentry_celery_beat
 from sentry_sdk.transport import Transport
 
 from main.graphql.schema import UPLOAD_PREFLIGHT_HEADER
-from main.sentry import init_sentry
+from main.sentry import init_sentry, sdk_get_monitor_config
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from sentry_sdk.envelope import Envelope
 
 
 @override_settings(
@@ -80,7 +83,7 @@ class _ListTransport(Transport):
 
 
 @contextlib.contextmanager
-def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]:
+def capture_sentry(**init_sentry_kwargs: typing.Any) -> Generator[list[Envelope]]:
     """Run `init_sentry()` with a transport that appends every envelope to the yielded list.
 
     Nothing is sent. On exit the SDK is inactive again, as in a process without `SENTRY_DSN`, and
@@ -92,7 +95,7 @@ def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]
     def init_with_list_transport(**options: typing.Any) -> typing.Any:
         return sdk_init(**options, transport=_ListTransport(envelopes))
 
-    kwargs = {
+    kwargs: dict[str, typing.Any] = {
         "dsn": "https://key@sentry.example.com/1",
         "environment": "test",
         "release": "",
@@ -103,7 +106,7 @@ def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]
         **init_sentry_kwargs,
     }
     with (
-        mock.patch.object(sentry_celery_beat, "_get_monitor_config", sentry_celery_beat._get_monitor_config),
+        mock.patch.object(sentry_celery_beat, "_get_monitor_config", sdk_get_monitor_config),
         mock.patch("sentry_sdk.init", side_effect=init_with_list_transport),
     ):
         init_sentry(**kwargs)

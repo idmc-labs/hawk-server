@@ -15,9 +15,9 @@ class S3Storage(s3.S3Storage):
     """
 
     # Set by django-storages from OPTIONS; declared for type checkers.
-    bucket_name: str
-    endpoint_url: str | None
-    custom_domain: str | None
+    bucket_name: str  # pyright: ignore[reportUninitializedInstanceVariable]
+    endpoint_url: str | None  # pyright: ignore[reportUninitializedInstanceVariable]
+    custom_domain: str | None  # pyright: ignore[reportUninitializedInstanceVariable]
 
     def __init__(self, **settings: typing.Any) -> None:
         self.public_endpoint_url: str | None = settings.pop("public_endpoint_url", None)

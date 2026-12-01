@@ -8,6 +8,8 @@ from .managers import UserManager
 
 
 class User(AbstractBaseUser, PermissionsMixin):
+    """Account that logs in with its email address; there is no username."""
+
     email = models.EmailField(unique=True)
     display_name = models.CharField(max_length=255, blank=True)
     is_active = models.BooleanField(default=True)

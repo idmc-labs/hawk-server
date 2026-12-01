@@ -6,6 +6,7 @@ requires-python = "==3.14.*"
 dependencies = [
     "Django==5.2.19",
     "django-environ==0.14.0",
+    "django-stubs-ext==6.1.2",
     "psycopg[binary]==3.3.9",
     "redis==8.1.0",
     "strawberry-graphql-django==0.96.3",
@@ -26,6 +27,8 @@ dev = [
     "django-stubs==5.2.9",
     "celery-types==0.26.0",
     "pre-commit==4.7.0",
+    "ruff==0.17.5",
+    "pyright==1.1.414",
     "ipython",
 ]
 
@@ -57,6 +60,9 @@ exclude_also = [
     "raise NotImplementedError",
     "if typing.TYPE_CHECKING:",
 ]
+partial_also = [
+    "if typing.TYPE_CHECKING:",
+]
 
 [tool.ruff]
 line-length = 125
@@ -66,19 +72,96 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
+flake8-builtins.builtins-strict-checking = false
 extend-select = [
-    "I", "E", "F", "B", "A", "W", "DJ", "COM", "INT", "ISC", "ICN", "LOG", "G", "T20", "TID",
-    "PT", "Q", "RET", "SIM", "PTH", "UP", "ASYNC", "S", "PIE", "RSE", "FLY", "PGH", "PLE", "PLW",
+    "I",  # isort
+    "E",  # pycodestyle errors
+    "F",  # pyflakes
+    "B",  # flake8-bugbear
+    "A",  # flake8-builtins
+    "W",  # pycodestyle warnings
+    "DJ",  # flake8-django
+    "COM",  # flake8-commas
+    "INT",  # flake8-gettext
+    "ISC",  # flake8-implicit-str-concat
+    "ICN",  # flake8-import-conventions
+    "LOG",  # flake8-logging
+    "G",  # flake8-logging-format
+    "T20",  # flake8-print
+    "TID",  # flake8-tidy-imports
+    "PT",  # flake8-pytest-style
+    "Q",  # flake8-quotes
+    "RET",  # flake8-return
+    "SIM",  # flake8-simplify
+    "TC",  # flake8-type-checking
+    "PTH",  # flake8-use-pathlib
+    "UP",  # pyupgrade
+    "D",  # pydocstyle
+    "ASYNC",  # flake8-async
+    "S",  # flake8-bandit
+    "BLE",  # flake8-blind-except
+    "FA",  # flake8-future-annotations
+    "INP",  # flake8-no-pep420
+    "PIE",  # flake8-pie
+    "RSE",  # flake8-raise
+    "SLOT",  # flake8-slots
+    "FLY",  # flynt
+    "C90",  # mccabe
+    "PGH",  # pygrep-hooks
+    "PLC",  # pylint convention
+    "PLE",  # pylint error
+    "PLW",  # pylint warning
+    "FURB",  # refurb
+    "RUF",  # ruff-specific rules
+    "TRY",  # tryceratops
 ]
 ignore = [
-    "C901",
-    "COM812",
-    "DJ001",
-    "S101",
+    "C901",  # complex-structure
+    "COM812",  # missing-trailing-comma: ruff format adds the trailing commas
+    "D203",  # incorrect-blank-line-before-class: conflicts with D211
+    "D213",  # multi-line-summary-second-line: conflicts with D212
+    "E701",  # multiple-statements-on-one-line-colon
+    "E203",  # whitespace-before-punctuation
+    "DJ001",  # django-nullable-model-string-field
+    "G201",  # logging-exc-info
+    "BLE001",  # blind-except
+    "S101",  # assert
+    "S608",  # hardcoded-sql-expression
+    "RUF012",  # mutable-class-default
+    "TRY002",  # raise-vanilla-class
+    "TRY003",  # raise-vanilla-args
+    "TRY300",  # try-consider-else
+    "TRY301",  # raise-within-try
+    "TRY400",  # error-instead-of-exception
+    "D100",  # undocumented-public-module
+    "D102",  # undocumented-public-method
+    "D103",  # undocumented-public-function
+    "D104",  # undocumented-public-package
+    "D105",  # undocumented-magic-method
+    "D106",  # undocumented-public-nested-class
+    "D107",  # undocumented-public-init
+    "D205",  # missing-blank-line-after-summary
+    "D401",  # non-imperative-mood
+]
+
+[tool.ruff.lint.flake8-type-checking]
+# strawberry reads these annotations at runtime, so their imports stay at module level.
+runtime-evaluated-decorators = [
+    "strawberry.type",
+    "strawberry.input",
+    "strawberry_django.type",
+    "strawberry_django.input",
+    "strawberry.field",
+    "strawberry.mutation",
+    "strawberry_django.field",
+    "strawberry_django.mutation",
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["E402"]
+"**/tests/*_mock_data.py" = ["E501"]
 "**/tests/*.py" = ["S105", "S106"]
+"!apps/**/models.py" = ["D101"]  # undocumented-public-class: only models need a class docstring
 
 [tool.pyright]
 pythonVersion = "3.14"
@@ -90,6 +173,44 @@ exclude = [
     ".venv/",
 ]
 typeCheckingMode = "standard"
-reportMissingImports = "error"
+analyzeUnannotatedFunctions = true
+enableReachabilityAnalysis = true
+strictDictionaryInference = true
+strictListInference = true
+strictSetInference = true
+reportCallInDefaultInitializer = "information"
+reportConstantRedefinition = "error"
+reportDeprecated = "information"
+reportDuplicateImport = "warning"
 reportImplicitOverride = "error"
+reportImplicitStringConcatenation = "none"
+reportImportCycles = "none"
+reportInconsistentConstructor = "warning"
+reportMatchNotExhaustive = "warning"
+reportMissingImports = "error"
+reportMissingParameterType = "warning"
+reportMissingTypeArgument = "warning"
+reportMissingTypeStubs = "warning"
+reportPrivateImportUsage = "error"
+reportPrivateUsage = "error"
+reportPropertyTypeMismatch = "error"
+reportUninitializedInstanceVariable = "warning"
+reportUnknownArgumentType = "none"
+reportUnknownLambdaType = "none"
+reportUnknownMemberType = "none"
+reportUnknownParameterType = "none"
+reportUnknownVariableType = "none"
+reportUnnecessaryCast = "warning"
+reportUnnecessaryComparison = "warning"
+reportUnnecessaryContains = "warning"
+reportUnnecessaryIsInstance = "warning"
 reportUnnecessaryTypeIgnoreComment = "error"
+reportUntypedBaseClass = "warning"
+reportUntypedClassDecorator = "warning"
+reportUntypedFunctionDecorator = "warning"
+reportUntypedNamedTuple = "warning"
+reportUnusedClass = "warning"
+reportUnusedExpression = "warning"
+reportUnusedFunction = "warning"
+reportUnusedImport = "warning"
+reportUnusedVariable = "warning"

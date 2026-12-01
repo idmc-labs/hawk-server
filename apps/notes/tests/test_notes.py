@@ -24,11 +24,12 @@ mutation CreateNote($data: NoteCreateInput!) {
 
 
 class NotesTest(TestCase):
+    @classmethod
     @typing.override
-    def setUp(self) -> None:
-        self.user = User.objects.create_user(email="user@example.com", password="pass-123-word")
-        self.other = User.objects.create_user(email="other@example.com", password="pass-123-word")
-        Note.objects.create(title="Other note", owner=self.other)
+    def setUpTestData(cls) -> None:
+        cls.user = User.objects.create_user(email="user@example.com", password="pass-123-word")
+        cls.other = User.objects.create_user(email="other@example.com", password="pass-123-word")
+        Note.objects.create(title="Other note", owner=cls.other)
 
     def test_anonymous_cannot_create_note(self) -> None:
         self.query_check(CREATE_NOTE, {"data": {"title": "Hi", "body": ""}}, assert_errors=True)

@@ -1,5 +1,5 @@
-import argparse
 import typing
+from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandParser
 from strawberry.printer import print_schema
@@ -12,12 +12,10 @@ class Command(BaseCommand):
 
     @typing.override
     def add_arguments(self, parser: CommandParser) -> None:
-        parser.add_argument("--out", type=argparse.FileType("w"), default="schema.graphql")
+        parser.add_argument("--out", type=Path, default=Path("schema.graphql"))
 
     @typing.override
     def handle(self, *args: typing.Any, **options: typing.Any) -> None:
-        file = options["out"]
-        file.write(print_schema(schema))
-        file.write("\n")
-        file.close()
-        self.stdout.write(self.style.SUCCESS(f"{file.name} written"))
+        out: Path = options["out"]
+        out.write_text(print_schema(schema) + "\n")
+        self.stdout.write(self.style.SUCCESS(f"{out} written"))

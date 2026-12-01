@@ -1,7 +1,9 @@
-import logging
 import typing
 
-from main.sentry import SentryTag
+if typing.TYPE_CHECKING:
+    import logging
+
+    from main.sentry import SentryTag
 
 
 def log_render_extra_context(record: logging.LogRecord) -> bool:

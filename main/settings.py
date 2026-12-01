@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
+import django_stubs_ext
 import environ
 from django.core.exceptions import ImproperlyConfigured
 
@@ -193,7 +194,7 @@ if AWS_S3_ENABLED:
         "signature_version": "s3v4",
         "default_acl": None,  # objects inherit the bucket's access; the static bucket policy allows public reads
     }
-    STORAGES = {
+    storage_backends = {
         "default": {
             "BACKEND": "main.storages.S3Storage",
             "OPTIONS": {
@@ -216,10 +217,11 @@ if AWS_S3_ENABLED:
         },
     }
 else:
-    STORAGES = {
+    storage_backends = {
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
+STORAGES = storage_backends
 
 # Logging: one console handler. The render_extra_context filter adds the thread
 # name and the `extra=log_extra(...)` context to each line (main/logging.py).
@@ -266,3 +268,7 @@ SENTRY_ENABLED = init_sentry(
     monitor_beat_tasks=env.bool("SENTRY_MONITOR_CELERY_BEAT_TASKS"),
     cron_monitor_configs=SENTRY_MONITOR_CONFIGS,
 )
+
+# Django classes that django-stubs types as generic (`admin.ModelAdmin[Note]` and others)
+# accept type arguments at runtime.
+django_stubs_ext.monkeypatch()

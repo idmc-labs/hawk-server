@@ -5,6 +5,8 @@ from django.db import models
 
 
 class Note(models.Model):
+    """A text note owned by one user, with an optional file attachment."""
+
     title = models.CharField(max_length=255)
     body = models.TextField(blank=True)
     attachment = models.FileField(upload_to="notes/attachments/", blank=True)

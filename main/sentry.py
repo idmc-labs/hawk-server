@@ -1,6 +1,5 @@
 import enum
 import typing
-from collections.abc import Mapping
 
 import sentry_sdk
 from banjo_utils.health import make_sentry_traces_sampler_with_health_probe_ignore
@@ -9,7 +8,11 @@ from sentry_sdk.integrations.celery import beat as sentry_celery_beat
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.redis import RedisIntegration
 from sentry_sdk.integrations.strawberry import StrawberryIntegration
-from sentry_sdk.types import Event, Hint
+
+if typing.TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from sentry_sdk.types import Event, Hint
 
 
 class SentryTag(enum.StrEnum):
@@ -33,7 +36,7 @@ def add_log_record_tags(event: Event, hint: Hint) -> Event:
     return event
 
 
-sdk_get_monitor_config = sentry_celery_beat._get_monitor_config
+sdk_get_monitor_config = sentry_celery_beat._get_monitor_config  # pyright: ignore[reportPrivateUsage]
 
 
 def set_cron_monitor_configs(monitor_configs: Mapping[str, Mapping[str, int]]) -> None:
@@ -52,7 +55,7 @@ def set_cron_monitor_configs(monitor_configs: Mapping[str, Mapping[str, int]]) -
             return config
         return {**config, **monitor_configs[monitor_name]}
 
-    sentry_celery_beat._get_monitor_config = get_monitor_config
+    sentry_celery_beat._get_monitor_config = get_monitor_config  # pyright: ignore[reportPrivateUsage]
 
 
 def init_sentry(

@@ -2,7 +2,7 @@ import typing
 
 import strawberry
 from asgiref.sync import sync_to_async
-from django.http import HttpRequest, HttpResponseBadRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from strawberry.django.views import AsyncGraphQLView
 from strawberry_django.optimizer import DjangoOptimizerExtension
 
@@ -28,7 +28,7 @@ class GraphQLView(AsyncGraphQLView):
         return await super().dispatch(request, *args, **kwargs)
 
     @typing.override
-    async def get_context(self, request, response) -> GraphQLContext:  # pyright: ignore[reportIncompatibleMethodOverride]
+    async def get_context(self, request: HttpRequest, response: HttpResponse) -> GraphQLContext:  # pyright: ignore[reportIncompatibleMethodOverride]
         context = GraphQLContext(request=request, response=response)
         # Resolve the lazy request.user here so sync resolvers and permission
         # checks can read it without a database query in async context.
