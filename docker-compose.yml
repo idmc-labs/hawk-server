@@ -62,20 +62,22 @@ x-server: &server
 services:
   web:
     <<: *server
+    command: ./scripts/dev/run_web.sh
     ports:
       - "8000:8000"
 
-  # Celery processes do not reload on code change: `docker compose restart worker beat`.
+  # The worker restarts when a Python file under apps/ or main/ changes (run_celery_dev).
+  # Beat does not: `docker compose restart beat` after a schedule change.
   worker:
     <<: *server
-    command: ./scripts/run_worker.sh
+    command: ./scripts/dev/run_worker.sh
     environment:
       <<: *server-env
       DJANGO_APP_TYPE: worker
 
   beat:
     <<: *server
-    command: ./scripts/run_beat.sh
+    command: ./scripts/dev/run_beat.sh
     environment:
       <<: *server-env
       DJANGO_APP_TYPE: beat

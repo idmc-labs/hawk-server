@@ -1,4 +1,5 @@
 #!/bin/bash
+# docker-compose.yml only. Kubernetes runs `celery -A main beat` directly (helm/values.yaml).
 set -euo pipefail
 
 ./manage.py wait_for_resources --celery-broker

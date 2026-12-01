@@ -48,7 +48,7 @@ COPY --chown=app:app . /code/
 USER 1000:1000
 
 # Default target (last stage). Add other process types as stages above this one,
-# e.g. `FROM base AS worker` + `CMD ["./scripts/run_worker.sh"]`.
+# e.g. `FROM base AS worker` + `CMD ["celery", "-A", "main", "worker", "-l", "INFO"]`.
 FROM base AS web
 EXPOSE 8000
-CMD ["./scripts/run_web.sh"]
+CMD ["./scripts/prod/run_web.sh"]

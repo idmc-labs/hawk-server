@@ -95,7 +95,7 @@ spec:
           image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
           imagePullPolicy: IfNotPresent
           command:
-            - ./scripts/run_web.sh
+            - ./scripts/prod/run_web.sh
           ports:
             - name: http
               containerPort: 8000
@@ -234,7 +234,12 @@ spec:
           image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
           imagePullPolicy: IfNotPresent
           command:
-            - ./scripts/run_beat.sh
+            - celery
+            - -A
+            - main
+            - beat
+            - -l
+            - INFO
           livenessProbe:
             exec:
               command:
@@ -354,7 +359,12 @@ spec:
       containers:
         - name: worker
           command:
-            - ./scripts/run_worker.sh
+            - celery
+            - -A
+            - main
+            - worker
+            - -l
+            - INFO
             - -Q
             - default
             - --concurrency

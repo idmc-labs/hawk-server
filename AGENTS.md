@@ -23,9 +23,9 @@ Open items before production: [`CHECKLIST.md`](CHECKLIST.md).
 ```
 main/                 settings, urls, asgi, wsgi, celery, cronjobs (beat schedule), sentry, logging, graphql/ (schema), testing.py, tests/
 apps/users/           custom User (email login), session auth mutations, admin
-apps/common/          graphql_schema management command, PostGIS extension migration
+apps/common/          graphql_schema and run_celery_dev management commands, PostGIS extension migration
 apps/notes/           placeholder app (model, GraphQL, notes-count periodic task); remove when the first own app lands
-scripts/              run_web.sh, run_worker.sh, run_beat.sh, run_tests.sh
+scripts/              prod/run_web.sh (image, helm), dev/run_{web,worker,beat}.sh (compose only), run_tests.sh (CI and local)
 helm/                 chart: values.yaml, values/{alpha,aws}.yaml, tests/, snapshots/, update-snapshots.sh
 fugit/                git submodule; helm/update-snapshots.sh calls its snapshot script
 .github/workflows/    ci.yml (pull requests), helm-publish.yml (publish image and chart)
@@ -40,7 +40,7 @@ schema.graphql        committed GraphQL schema
 3. No `.env.sample`. Local defaults live in the `x-server` `environment` block of `docker-compose.yml`. A gitignored `.env` overrides them.
 4. Dependencies are managed with uv, with `[tool.uv] package = false`. `uv.lock` is committed and every install uses `--locked`.
 5. `banjo_utils.health.HealthProbeMiddleware` is the first entry in `MIDDLEWARE`.
-6. Wait for backing services with `./manage.py wait_for_resources` and always pass explicit flags (`--db`, `--cache`, `--celery-broker`, `--s3`), one per service the process uses. Never call it without flags. The `docker__wait_cmd` input in both workflows and the helm `wait-for-resources` hook match the line in `scripts/run_web.sh`.
+6. Wait for backing services with `./manage.py wait_for_resources` and always pass explicit flags (`--db`, `--cache`, `--celery-broker`, `--s3`), one per service the process uses. Never call it without flags. The `docker__wait_cmd` input in both workflows and the helm `wait-for-resources` hook match the line in `scripts/prod/run_web.sh`.
 7. The API is GraphQL (strawberry-graphql-django). `schema.graphql` is committed; regenerate it with `./manage.py graphql_schema` after any schema change. `main/tests/test_schema.py` and CI fail when it is stale.
 8. Migrations are committed. `./manage.py makemigrations --check --dry-run` must report no changes. A migration that adds a geometry field depends on `("common", "0001_postgis")`, which creates the PostGIS extension.
 9. Tests use pytest-django and live in `test_*.py` files. Test classes that use the database or the GraphQL client extend `main.testing.TestCase`.
@@ -53,8 +53,9 @@ schema.graphql        committed GraphQL schema
     - `.github/workflows/*.yml`: banjo-action ref and `helm__version`, which must match the `alpine/helm` tag in the commands below. A helm patch release can change snapshot whitespace.
     - `.pre-commit-config.yaml`: hook revs (the `uv-pre-commit` rev matches the uv version in `Dockerfile`).
     - `.gitmodules`: fugit branch (tag).
-12. No git hooks are installed. Run pre-commit by hand before committing (command below). CI runs pre-commit; its commit lint blocks only `fixup!`, `amend!` and `squash!` subjects, so check the Conventional Commits format by hand with the `commitizen` hook (command below).
-13. Record every deviation from these rules, and every skipped component, with its reason in this file.
+12. Process scripts: `scripts/prod/` holds the entrypoints the image and Kubernetes run (`run_web.sh`: image `CMD`, helm `api.command`), `scripts/dev/` the ones only `docker-compose.yml` runs (`run_web.sh`, `run_worker.sh`, `run_beat.sh`), and `scripts/run_tests.sh` runs the tests in CI and locally. Kubernetes runs `celery -A main worker -l INFO` and `celery -A main beat -l INFO` from `helm/values.yaml`. Nothing outside compose runs a `scripts/dev/` script.
+13. No git hooks are installed. Run pre-commit by hand before committing (command below). CI runs pre-commit; its commit lint blocks only `fixup!`, `amend!` and `squash!` subjects, so check the Conventional Commits format by hand with the `commitizen` hook (command below).
+14. Record every deviation from these rules, and every skipped component, with its reason in this file.
 
 ## Commands
 

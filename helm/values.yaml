@@ -17,7 +17,7 @@ app:
   api:
     # gunicorn binds GUNICORN_BIND (default 0.0.0.0:8000).
     containerPort: 8000
-    command: ["./scripts/run_web.sh"]
+    command: ["./scripts/prod/run_web.sh"]
     # Chart defaults: liveness /healthz/live/, readiness and startup /healthz/ready/
     # (banjo-utils HealthProbeMiddleware).
     probes:
@@ -29,8 +29,10 @@ app:
 
   worker:
     queueDefaults:
-      # run_worker.sh appends each queue's celeryArgs to `celery -A main worker`.
-      commandPrefix: ["./scripts/run_worker.sh"]
+      # banjo-helm appends each queue's celeryArgs. No wait_for_resources here: under ArgoCD
+      # the wait-for-resources hook (wave 10) runs before the workers (wave 30), and Celery
+      # retries the broker connection on startup.
+      commandPrefix: ["celery", "-A", "main", "worker", "-l", "INFO"]
       # Celery drains running tasks on SIGTERM; set to the longest expected task run.
       terminationGracePeriodSeconds: 120
       extraEnv:
@@ -58,7 +60,7 @@ app:
     addons:
       beat:
         enabled: true
-        command: ["./scripts/run_beat.sh"]
+        command: ["celery", "-A", "main", "beat", "-l", "INFO"]
         replicaCount: 1  # exactly one beat per deployment
         strategy: {type: Recreate}
         terminationGracePeriodSeconds: 30
@@ -81,7 +83,7 @@ app:
     jobs:
       # db-migrate and collect-static keep the chart defaults (Sync hooks, wave 20).
       wait-for-resources:
-        # One flag per backing service; same flags as scripts/run_web.sh.
+        # One flag per backing service; same flags as scripts/prod/run_web.sh.
         command: ["./manage.py", "wait_for_resources", "--db", "--cache", "--celery-broker", "--s3"]
         # Fails the Job after two wait_for_resources timeouts (600 s each) plus pod
         # start and retry delay, instead of up to seven runs (Kubernetes backoffLimit 6).
