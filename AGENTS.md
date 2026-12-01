@@ -26,7 +26,7 @@ apps/users/           custom User (email login), session auth mutations, admin
 apps/common/          graphql_schema management command, PostGIS extension migration
 apps/notes/           placeholder app (model, GraphQL, notes-count periodic task); remove when the first own app lands
 scripts/              run_web.sh, run_worker.sh, run_beat.sh, run_tests.sh
-helm/                 chart: values.yaml, values/{operators,alpha}.yaml, tests/, snapshots/, update-snapshots.sh
+helm/                 chart: values.yaml, values/{alpha,aws}.yaml, tests/, snapshots/, update-snapshots.sh
 fugit/                git submodule; helm/update-snapshots.sh calls its snapshot script
 .github/workflows/    ci.yml (pull requests), helm-publish.yml (publish image and chart)
 ci-share/             CI GraphQL check output, only .gitignore committed
@@ -48,7 +48,7 @@ schema.graphql        committed GraphQL schema
 11. Pin exact versions. When a version appears in more than one file, change every copy in the same commit. Versions are pinned in:
     - `pyproject.toml` and `uv.lock`: Python dependencies, banjo-utils git tag. `.python-version`: Python.
     - `Dockerfile`: uv and the Python base image. The GDAL, GEOS and PROJ package names carry library versions of the base image's Debian release; update them when that release changes.
-    - `docker-compose.yml`: PostgreSQL with PostGIS (`postgis/postgis` tag: PostgreSQL major and PostGIS minor, for example `18-3.6`), Dragonfly, SeaweedFS. `helm/values/operators.yaml` pins the same PostgreSQL major and Dragonfly version.
+    - `docker-compose.yml`: PostgreSQL with PostGIS (`postgis/postgis` tag: PostgreSQL major and PostGIS minor, for example `18-3.6`), Dragonfly, SeaweedFS. `helm/values/aws.yaml` pins the same Dragonfly version.
     - `helm/Chart.yaml` and `helm/Chart.lock`: banjo-helm.
     - `.github/workflows/*.yml`: banjo-action ref and `helm__version`, which must match the `alpine/helm` tag in the commands below. A helm patch release can change snapshot whitespace.
     - `.pre-commit-config.yaml`: hook revs (the `uv-pre-commit` rev matches the uv version in `Dockerfile`).
@@ -85,4 +85,5 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 
 - PostGIS (GeoDjango): database engine `django.contrib.gis.db.backends.postgis`, GDAL, GEOS and PROJ runtime libraries in `Dockerfile`, and the `common.0001_postgis` extension migration (rule 8).
 - `docker-compose.yml` pins the PostgreSQL major and PostGIS minor (`postgis/postgis:18-3.6`) instead of an exact PostgreSQL version: the PostGIS image publishes no tag with the PostgreSQL minor version.
+- Helm targets: tc-talos alpha (`values/alpha.yaml`) and AWS EKS with RDS (`values/aws.yaml`). No tc-talos prod target (`values/operators.yaml`): hawk does not deploy there, and its CloudNativePG PostgreSQL image has no PostGIS.
 - `helm-publish.yml` also publishes from `feat/blueprint-setup` until the setup PR merges, to test publishing before merge ([`CHECKLIST.md`](CHECKLIST.md)).

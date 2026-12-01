@@ -1,6 +1,6 @@
 # Production-like base. Every deployment layers one target overlay on top:
-#   tc-talos prod:  values/operators.yaml (+ deploy-repo values)
 #   tc-talos alpha: values/alpha.yaml     (+ deploy-repo values)
+#   AWS EKS:        values/aws.yaml       (+ deploy-repo values)
 # All keys sit under `app:`, the banjo-helm dependency alias in Chart.yaml.
 # Full key reference: banjo-helm chart/values.yaml at the version in Chart.yaml.
 app:
@@ -106,7 +106,8 @@ app:
     AWS_S3_REGION_NAME: us-east-1
     # AWS_S3_MEDIA_BUCKET_NAME, AWS_S3_STATIC_BUCKET_NAME: per deployment (required)
 
-  # Secret env from a Secret managed outside this chart, per deployment.
-  # tc-talos: DJANGO_SECRET_KEY, SENTRY_DSN, AWS_S3_ACCESS_KEY_ID and
-  # AWS_S3_SECRET_ACCESS_KEY.
+  # Secret env from a Secret managed outside this chart, per deployment. Keys per target:
+  # tc-talos alpha: DJANGO_SECRET_KEY and SENTRY_DSN; values/alpha.yaml reads the
+  #   other keys from banjo-alpha-deps Secrets.
+  # AWS: filled by the deploy repo's ExternalSecret (values/aws.yaml).
   extraSecretsName: extra-secrets

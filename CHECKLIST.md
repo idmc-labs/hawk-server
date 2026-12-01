@@ -7,7 +7,6 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 - [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` queue in `helm/values.yaml` are placeholders. Set the grace period from hawk's longest job and the concurrency from its CPU and memory use, then regenerate the helm snapshots.
 - [ ] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry in `main/settings.py`, its query and mutation imports in `main/graphql/schema.py`, and the `notes-count` job in `main/cronjobs.py`. Then regenerate `schema.graphql` and the helm snapshots if they change, and run the tests.
 - [ ] Setup PR only: remove the temporary `feat/blueprint-setup` trigger from `.github/workflows/helm-publish.yml` before merging. The triggers are `develop`, `project/*`, `v*.*.*` tags and `workflow_dispatch`; later changes are tested with `gh workflow run helm-publish.yml --ref` and the branch name.
-- [ ] Helm targets: hawk deploys to tc-talos alpha and AWS (EKS + RDS). When the chart moves to those targets, drop the prod target: `values/operators.yaml` (CloudNativePG, whose PostgreSQL image has no PostGIS), `tests/prod.yaml` and `snapshots/prod.yaml`.
 
 ## GitHub (idmc-labs org admin)
 
@@ -20,7 +19,7 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 ## Every deployment
 
-- [ ] Secret `extra-secrets` (name set by `extraSecretsName` in `helm/values.yaml`) with `DJANGO_SECRET_KEY`, `SENTRY_DSN`, and `AWS_S3_ACCESS_KEY_ID` and `AWS_S3_SECRET_ACCESS_KEY` when the target uses static keys. On alpha only `DJANGO_SECRET_KEY` is required.
+- [ ] Secret `extra-secrets` (name set by `extraSecretsName` in `helm/values.yaml`) with `DJANGO_SECRET_KEY` and `SENTRY_DSN`. On alpha only `DJANGO_SECRET_KEY` is required. Neither target puts S3 keys there: alpha reads them from `minio-s3-credential`, AWS uses Pod Identity.
 - [ ] Sentry project for hawk-server; its DSN goes in `SENTRY_DSN`.
 - [ ] Sentry alert rules for the issues of the Crons monitors, one per beat job, on targets where `SENTRY_MONITOR_CELERY_BEAT_TASKS` is not `false`.
 - [ ] Ingress host in `app.api.ingress.host`, plus `app.api.ingress.className`. `APP_DOMAIN` is built from the host.
@@ -39,13 +38,36 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 ## AWS (EKS + RDS)
 
+Terraform (IDMC Terraform repo, modelled on helix-server's module), per environment:
+
+- [ ] Amazon RDS for PostgreSQL: same major version as `docker-compose.yml`, private subnets, a security group allowing 5432 from the node security group only, encrypted, `manage_master_user_password = true` with automatic rotation off, automated backups, deletion protection, a final snapshot, `prevent_destroy`. The app connects as the master user, which has `rds_superuser`; the `common.0001_postgis` migration runs `CREATE EXTENSION postgis` and needs it.
 - [ ] RDS: confirm the engine version and parameter group support PostGIS (`SELECT * FROM pg_available_extensions WHERE name = 'postgis'`).
-- [ ] RDS: the extension migration needs a role with `rds_superuser`. Run `migrate` with such a role once, or create the extension by hand (`CREATE EXTENSION postgis;`) in hawk's database before the first deploy.
-- [ ] Helm: add `values/aws.yaml` and drop the tc-talos prod (operators) values, test and snapshot when the AWS target lands in the chart.
-- [ ] Cache and broker: Dragonfly operator in the cluster, with a Pod Identity service account for snapshots.
-- [ ] S3: media (private) and static (public read) buckets; the app reaches them through Pod Identity (`serviceAccount.create: true`), no static keys.
-- [ ] Secrets: an ExternalSecret in `extraManifests` builds the app Secret from SSM parameters (`DJANGO_SECRET_KEY`, `SENTRY_DSN`) and the RDS secret in Secrets Manager.
-- [ ] Ingress: Traefik behind the Terraform-managed NLB; set the hawk host name.
-- [ ] Chart source: ArgoCD pulls `hawk-helm` from `ghcr.io/idmc-labs` (see GitHub above).
-- [ ] IDMC Terraform repo: add a module for hawk, modelled on helix-server's (RDS database, buckets and policies, Pod Identity associations, SSM parameters).
-- [ ] IDMC ArgoCD repo: add the hawk application.
+- [ ] Media bucket (private) and static bucket (public read through a bucket policy on `/*`): `BucketOwnerEnforced`, SSE-S3, a TLS-only `Deny`, CORS only if a frontend fetches from them, `prevent_destroy`.
+- [ ] Private bucket for Dragonfly snapshots, with a TLS-only `Deny`.
+- [ ] App IAM role trusted by `pods.eks.amazonaws.com` (conditions `aws:SourceAccount` and `aws:SourceArn`), with `s3:ListBucket` on both buckets and object read, write and delete. Pod Identity association for ServiceAccount `hawk` in the app namespace.
+- [ ] Dragonfly IAM role with read, write and list on the snapshot bucket; Pod Identity association for ServiceAccount `dragonfly` in the app namespace.
+- [ ] SSM parameters under the deployment's path, named after the env vars: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `AWS_S3_MEDIA_BUCKET_NAME`, `AWS_S3_STATIC_BUCKET_NAME`; SecureString `DJANGO_SECRET_KEY` as a write-only value from an ephemeral `random_password`; SecureString `SENTRY_DSN` with a placeholder and `ignore_changes`.
+- [ ] The Sentry DSN in the `SENTRY_DSN` parameter before the first sync, or no `SENTRY_DSN` entry in the ExternalSecret: a placeholder DSN stops every pod at startup.
+- [ ] Inline policy on the External Secrets Operator role: `ssm:GetParameter`, `ssm:GetParameters`, `ssm:GetParametersByPath` on the path, `secretsmanager:GetSecretValue` and `secretsmanager:DescribeSecret` on the RDS-managed secret, `kms:Decrypt` through SSM and Secrets Manager (`kms:ViaService`).
+- [ ] DNS: a Route 53 alias from the host to the cluster's network load balancer, and the host on the load balancer's ACM certificate.
+
+Deploy repo (IDMC ArgoCD repo):
+
+- [ ] ArgoCD Application: chart `hawk-helm` from `ghcr.io/idmc-labs` (OCI, no scheme) at a tag build revision, a pinned `helm.releaseName`, value file `values/aws.yaml`, destination namespace = the namespace of the Pod Identity associations. A private chart package needs an ArgoCD OCI repository Secret; a private image needs pull credentials on the nodes.
+- [ ] `valuesObject.app`: `api.ingress.host`, `env.AWS_S3_REGION_NAME`, `extraManifests.dragonfly.spec.snapshot.dir` (`s3://` and the snapshot bucket), and `env.APP_ENVIRONMENT: staging` for a staging environment. Map keys and scalars only: a list replaces the chart's whole list.
+- [ ] ExternalSecret under `app.extraManifests.extra-secrets` (format in `helm/tests/aws.yaml`), `target.name` equal to `extraSecretsName`: one entry per SSM parameter, plus `POSTGRES_USER` and `POSTGRES_PASSWORD` from the RDS-managed secret.
+- [ ] The app namespace in the `conditions` of both ClusterSecretStores (SSM Parameter Store and Secrets Manager).
+- [ ] After the first sync: `kubectl get externalsecret extra-secrets` in the app namespace shows `SecretSynced`, and the Application shows Synced. If the ExternalSecret stays OutOfSync, set the fields External Secrets Operator fills in by default (`conversionStrategy`, `decodingStrategy`, `metadataPolicy`, `target.creationPolicy`, `target.deletionPolicy`), or ignore them in the Application.
+- [ ] Process: a release that adds a required env var gets its entry (`env`, or SSM and the ExternalSecret) in this repo before it syncs.
+
+Cluster, once (skip what the cluster already has):
+
+- [ ] EKS add-on `eks-pod-identity-agent`.
+- [ ] External Secrets Operator serving `external-secrets.io/v1`, its own Pod Identity role, and ClusterSecretStores `aws-parameter-store` and `aws-secrets-manager`.
+- [ ] Dragonfly operator with `spec.serviceAccountName`, `spec.pdb` and S3 `spec.snapshot.dir`.
+- [ ] Traefik as a NodePort Service behind a Terraform network load balancer: TLS on the load balancer with an ACM certificate, Proxy Protocol v2 to Traefik with the load balancer subnets as trusted IPs, `X-Forwarded-Proto: https` on the TLS entrypoint, IngressClass `traefik`.
+- [ ] Stakater Reloader.
+
+App:
+
+- [ ] Presigned media URLs are signed with temporary Pod Identity credentials and can expire after about 15 minutes, before the one-hour `querystring_expire`. Clients fetch a fresh URL instead of keeping one.

@@ -1,0 +1,51 @@
+# Dummy values a real AWS deployment supplies (deploy-repo values). The
+# ExternalSecret is an example of the format: the deploy repo lists one entry
+# per variable, with its own SSM path and RDS secret name.
+app:
+  api:
+    ingress:
+      host: hawk.example.com
+  env:
+    AWS_S3_REGION_NAME: eu-central-1
+  extraManifests:
+    dragonfly:
+      spec:
+        snapshot:
+          dir: s3://hawk-dragonfly-snapshots
+    # Fills the extraSecretsName Secret. A key here must not also be in `env`:
+    # the env ConfigMap comes after the Secret in envFrom and wins.
+    extra-secrets:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: extra-secrets
+      spec:
+        refreshInterval: 1h  # Reloader restarts the pods when the Secret changes
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: aws-parameter-store
+        target:
+          name: "{{ .Values.extraSecretsName }}"
+        data:
+          # SSM parameters from Terraform, named after the variable they fill.
+          - secretKey: DJANGO_SECRET_KEY
+            remoteRef: {key: /hawk/prod/DJANGO_SECRET_KEY}
+          - secretKey: SENTRY_DSN
+            remoteRef: {key: /hawk/prod/SENTRY_DSN}
+          - secretKey: POSTGRES_HOST
+            remoteRef: {key: /hawk/prod/POSTGRES_HOST}
+          - secretKey: POSTGRES_PORT
+            remoteRef: {key: /hawk/prod/POSTGRES_PORT}
+          - secretKey: POSTGRES_DB
+            remoteRef: {key: /hawk/prod/POSTGRES_DB}
+          - secretKey: AWS_S3_MEDIA_BUCKET_NAME
+            remoteRef: {key: /hawk/prod/AWS_S3_MEDIA_BUCKET_NAME}
+          - secretKey: AWS_S3_STATIC_BUCKET_NAME
+            remoteRef: {key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME}
+          # RDS-managed master user secret in Secrets Manager (JSON keys username, password).
+          - secretKey: POSTGRES_USER
+            remoteRef: {key: "rds!db-00000000-0000-0000-0000-000000000000", property: username}
+            sourceRef: {storeRef: {kind: ClusterSecretStore, name: aws-secrets-manager}}
+          - secretKey: POSTGRES_PASSWORD
+            remoteRef: {key: "rds!db-00000000-0000-0000-0000-000000000000", property: password}
+            sourceRef: {storeRef: {kind: ClusterSecretStore, name: aws-secrets-manager}}

@@ -1,4 +1,20 @@
 ---
+# Source: hawk-helm/charts/app/templates/api/service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hawk
+automountServiceAccountToken: true
+
+---
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
+# Manifest: dragonfly-service-account
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dragonfly
+
+---
 # Source: hawk-helm/charts/app/templates/config/secret.yaml
 kind: Secret
 apiVersion: v1
@@ -29,13 +45,12 @@ data:
   APP_LOG_LEVEL: "INFO"
   APP_RELEASE: "SET-BY-CICD-TAG"
   AWS_S3_ENABLED: "true"
-  AWS_S3_MEDIA_BUCKET_NAME: "hawk-media"
-  AWS_S3_REGION_NAME: "us-east-1"
-  AWS_S3_STATIC_BUCKET_NAME: "hawk-static"
+  AWS_S3_REGION_NAME: "eu-central-1"
   CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
   CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
   DJANGO_DEBUG: "false"
   DJANGO_TIME_ZONE: "UTC"
+  POSTGRES_SSLMODE: "require"
   SENTRY_TRACES_SAMPLE_RATE: "0.1"
 
 ---
@@ -83,11 +98,12 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: api
     spec:
+      serviceAccountName: hawk
       terminationGracePeriodSeconds: 38
       containers:
         - name: api
@@ -135,31 +151,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "web"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
           lifecycle:
             preStop:
@@ -196,7 +187,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: worker-addon
@@ -207,6 +198,7 @@ spec:
             medium: Memory
             sizeLimit: 1Mi
           name: celery-heartbeat
+      serviceAccountName: hawk
       terminationGracePeriodSeconds: 30
       containers:
         - name: beat
@@ -239,31 +231,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
             - name: BANJO_CELERY_HEARTBEAT_FILE
               value: "/var/run/celery/beat_heartbeat"
@@ -298,7 +265,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: worker
@@ -309,6 +276,7 @@ spec:
             medium: Memory
             sizeLimit: 1Mi
           name: celery-heartbeat
+      serviceAccountName: hawk
       terminationGracePeriodSeconds: 120
       containers:
         - name: worker
@@ -349,31 +317,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "worker"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
             - name: BANJO_CELERY_HEARTBEAT_FILE
               value: "/var/run/celery/worker_heartbeat"
@@ -403,13 +346,14 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: hook
         hookName: collect-static
     spec:
       restartPolicy: "Never"
+      serviceAccountName: hawk
       containers:
         - name: collect-static
           image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
@@ -434,31 +378,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
 
 
@@ -485,13 +404,14 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: hook
         hookName: db-migrate
     spec:
       restartPolicy: "Never"
+      serviceAccountName: hawk
       containers:
         - name: db-migrate
           image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
@@ -515,31 +435,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
 
 
@@ -566,13 +461,14 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 76e4b35b8923fcbc40ec669a24521968f08c514cab43e3ab8940d6e0a33a2b68
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
       labels:
         app: hawk
         component: hook
         hookName: wait-for-resources
     spec:
       restartPolicy: "Never"
+      serviceAccountName: hawk
       containers:
         - name: wait-for-resources
           image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
@@ -600,31 +496,6 @@ spec:
           env:
             - name: DJANGO_APP_TYPE
               value: "hook"
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  key: dbname
-                  name: cnpg-pg-app
-            - name: POSTGRES_HOST
-              valueFrom:
-                secretKeyRef:
-                  key: host
-                  name: cnpg-pg-app
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: cnpg-pg-app
-            - name: POSTGRES_PORT
-              valueFrom:
-                secretKeyRef:
-                  key: port
-                  name: cnpg-pg-app
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: cnpg-pg-app
             
 
 ---
@@ -641,6 +512,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "30"
 spec:
+  ingressClassName: "traefik"
   rules:
     - host: "hawk.example.com"
       http:
@@ -655,30 +527,6 @@ spec:
 
 ---
 # Source: hawk-helm/charts/app/templates/extraManifests.yaml
-# Manifest: cnpg-cluster
-apiVersion: postgresql.cnpg.io/v1
-kind: Cluster
-metadata:
-  name: cnpg-pg
-spec:
-  backup: {}
-  enablePDB: true
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
-  instances: 3
-  monitoring:
-    enablePodMonitor: true
-  plugins:
-  - enabled: true
-    isWALArchiver: true
-    name: barman-cloud.cloudnative-pg.io
-    parameters:
-      barmanObjectName: aws-s3-store
-  storage:
-    size: 1Gi
-    storageClass: local-path
-
----
-# Source: hawk-helm/charts/app/templates/extraManifests.yaml
 # Manifest: dragonfly
 apiVersion: dragonflydb.io/v1alpha1
 kind: Dragonfly
@@ -689,60 +537,74 @@ metadata:
 spec:
   args:
   - --dbfilename=mainSnapshot
+  - --proactor_threads=2
+  env:
+  - name: AWS_REGION
+    value: 'eu-central-1'
   image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
-  replicas: 2
+  pdb:
+    maxUnavailable: 1
+  replicas: 1
   resources:
     limits:
       memory: 512Mi
     requests:
       cpu: 100m
       memory: 256Mi
+  serviceAccountName: dragonfly
   snapshot:
     cron: '*/5 * * * *'
-    persistentVolumeClaimSpec:
-      accessModes:
-      - ReadWriteOnce
-      resources:
-        requests:
-          storage: 1Gi
-      storageClassName: local-path
+    dir: s3://hawk-dragonfly-snapshots
 
 ---
 # Source: hawk-helm/charts/app/templates/extraManifests.yaml
-# Manifest: cnpg-object-store
-apiVersion: barmancloud.cnpg.io/v1
-kind: ObjectStore
+# Manifest: extra-secrets
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
 metadata:
-  name: aws-s3-store
+  name: extra-secrets
 spec:
-  configuration:
-    destinationPath: s3://hawk-db-backup/barman/prod
-    s3Credentials:
-      accessKeyId:
-        key: ACCESS_KEY_ID
-        name: cnpg-barman-s3-creds
-      secretAccessKey:
-        key: ACCESS_SECRET_KEY
-        name: cnpg-barman-s3-creds
-    wal:
-      compression: gzip
-      maxParallel: 4
-  retentionPolicy: 30d
-
----
-# Source: hawk-helm/charts/app/templates/extraManifests.yaml
-# Manifest: cnpg-scheduled-backup
-apiVersion: postgresql.cnpg.io/v1
-kind: ScheduledBackup
-metadata:
-  name: backup-daily
-spec:
-  backupOwnerReference: self
-  cluster:
-    name: cnpg-pg
-  immediate: true
-  method: plugin
-  pluginConfiguration:
-    name: barman-cloud.cloudnative-pg.io
-  schedule: 0 0 0 * * *
-  suspend: false
+  data:
+  - remoteRef:
+      key: /hawk/prod/DJANGO_SECRET_KEY
+    secretKey: DJANGO_SECRET_KEY
+  - remoteRef:
+      key: /hawk/prod/SENTRY_DSN
+    secretKey: SENTRY_DSN
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_HOST
+    secretKey: POSTGRES_HOST
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_PORT
+    secretKey: POSTGRES_PORT
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_DB
+    secretKey: POSTGRES_DB
+  - remoteRef:
+      key: /hawk/prod/AWS_S3_MEDIA_BUCKET_NAME
+    secretKey: AWS_S3_MEDIA_BUCKET_NAME
+  - remoteRef:
+      key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME
+    secretKey: AWS_S3_STATIC_BUCKET_NAME
+  - remoteRef:
+      key: rds!db-00000000-0000-0000-0000-000000000000
+      property: username
+    secretKey: POSTGRES_USER
+    sourceRef:
+      storeRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+  - remoteRef:
+      key: rds!db-00000000-0000-0000-0000-000000000000
+      property: password
+    secretKey: POSTGRES_PASSWORD
+    sourceRef:
+      storeRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-parameter-store
+  target:
+    name: 'extra-secrets'
