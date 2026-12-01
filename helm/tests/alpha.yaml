@@ -1,7 +1,42 @@
-# Dummy values a real tc-talos alpha deployment supplies (deploy-repo values).
+# Dummy values a real tc-talos alpha deployment supplies (deploy-repo values): the
+# wiring to the backing services banjo-alpha-deps deploys in the same namespace
+# (not its dragonfly: values/operators/dragonfly.yaml deploys Dragonfly) and the
+# extraSecretsName Secret.
 app:
   environment: ALPHA-1
   api:
     ingress:
-      className: traefik
       host: hawk-1-api.alpha.example.com
+
+  # Secret in the alpha namespace; keys in the extraSecretsName comment of values.yaml.
+  extraSecretsName: extra-secrets
+
+  env:
+    # Storage (S3): buckets in banjo-alpha-deps minio (minio.provisioning.buckets);
+    # endpoint, region and keys come from the minio-s3-credential Secret below.
+    AWS_S3_MEDIA_BUCKET_NAME: media
+    AWS_S3_STATIC_BUCKET_NAME: static
+
+  # Dict form: deploy values deep-merge by variable name.
+  extraEnvVars:
+    # banjo-alpha-deps tcpg; key names match the app's.
+    POSTGRES_HOST:
+      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_HOST}}
+    POSTGRES_PORT:
+      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_PORT}}
+    POSTGRES_DB:
+      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_DB}}
+    POSTGRES_USER:
+      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_USER}}
+    POSTGRES_PASSWORD:
+      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_PASSWORD}}
+    # banjo-alpha-deps minio; S3_ENDPOINT_URL is the public MinIO ingress URL, so
+    # presigned URLs open in a browser.
+    AWS_S3_ENDPOINT_URL:
+      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_ENDPOINT_URL}}
+    AWS_S3_REGION_NAME:
+      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_REGION}}
+    AWS_S3_ACCESS_KEY_ID:
+      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_ACCESS_KEY_ID}}
+    AWS_S3_SECRET_ACCESS_KEY:
+      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_SECRET_ACCESS_KEY}}

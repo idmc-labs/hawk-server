@@ -784,3 +784,28 @@ spec:
                 name: hawk-api
                 port:
                   number: 80
+
+---
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
+# Manifest: dragonfly
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  labels:
+    app.kubernetes.io/name: dragonfly
+  name: dragonfly
+spec:
+  args:
+  - --dbfilename=mainSnapshot
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+  pdb:
+    maxUnavailable: 1
+  replicas: 1
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  snapshot:
+    cron: '*/5 * * * *'

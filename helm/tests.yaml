@@ -1,9 +1,15 @@
 # fugit helm-update-snapshots.sh: each key renders snapshots/<key>; its list is the
-# complete, ordered set of values files layered over values.yaml.
+# complete, ordered set of values files layered over values.yaml. Later files win:
+# shared files (operators/, traefik.yaml) first, then the target overlay, then the
+# dummy deploy-repo values. Deploy repos list the same values/ files in this order.
 tests:
   alpha.yaml:
+    - values/operators/dragonfly.yaml
+    - values/traefik.yaml
     - values/alpha.yaml
     - tests/alpha.yaml
   aws.yaml:
+    - values/operators/dragonfly.yaml
+    - values/traefik.yaml
     - values/aws.yaml
     - tests/aws.yaml

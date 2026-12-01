@@ -1,14 +1,13 @@
-# AWS EKS: PostgreSQL on Amazon RDS, Dragonfly from the Dragonfly operator with
-# snapshots in S3, S3 through EKS Pod Identity (no static keys), Traefik behind a
-# network load balancer. Terraform creates every AWS resource; nothing in this
-# chart does. Layer over values.yaml.
+# AWS EKS: PostgreSQL on Amazon RDS, S3 through EKS Pod Identity (no static keys),
+# Dragonfly snapshots in S3. Terraform creates every AWS resource; nothing in this
+# chart does. Layer over values.yaml, values/operators/dragonfly.yaml and
+# values/traefik.yaml, in that order.
 # The AWS deploy repo sets api.ingress.host, env.AWS_S3_REGION_NAME,
 # extraManifests.dragonfly.spec.snapshot.dir and the ExternalSecret
-# extraManifests.extra-secrets that fills the extraSecretsName
-# Secret (POSTGRES_*, DJANGO_SECRET_KEY, SENTRY_DSN, bucket names); tests/aws.yaml
-# has an example of each. Deploy values set map keys and scalars only: a list
-# (spec.args, spec.env) replaces the whole list.
-# Image pins: keep the Dragonfly version in step with docker-compose.yml.
+# extraManifests.extra-secrets that fills the extraSecretsName Secret (POSTGRES_*,
+# DJANGO_SECRET_KEY, SENTRY_DSN, bucket names); tests/aws.yaml has an example of
+# each. Deploy values set map keys and scalars only: a list (spec.args, spec.env)
+# replaces the whole list.
 app:
   # EKS Pod Identity: Terraform associates the app IAM role with ServiceAccount
   # <namespace>/<fullnameOverride>. banjo-helm creates it and sets it on the api,
@@ -16,14 +15,7 @@ app:
   serviceAccount:
     create: true
 
-  api:
-    ingress:
-      # Traefik on NodePorts behind a Terraform NLB, which ends TLS.
-      className: traefik
-
   env:
-    CACHE_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/0"
-    CELERY_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/1"
     POSTGRES_SSLMODE: require
     # Region of the buckets, also used for the Dragonfly snapshot bucket.
     AWS_S3_REGION_NAME: '{{ required "set app.env.AWS_S3_REGION_NAME (bucket region)" "" }}'
@@ -44,16 +36,10 @@ app:
       metadata:
         name: dragonfly
 
+    # S3 snapshots on top of values/operators/dragonfly.yaml. spec.replicas stays 1
+    # there: every replica would write the same snapshot.
     dragonfly:
-      apiVersion: dragonflydb.io/v1alpha1
-      kind: Dragonfly
-      metadata:
-        name: dragonfly  # Service name, used in CACHE_REDIS_URL and CELERY_REDIS_URL
-        labels:
-          app.kubernetes.io/name: dragonfly
       spec:
-        image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
-        replicas: 1  # one writer of the S3 snapshot
         serviceAccountName: dragonfly
         args:
           - --dbfilename=mainSnapshot  # keeps one snapshot
@@ -61,16 +47,6 @@ app:
         env:
           - name: AWS_REGION  # Dragonfly's S3 client defaults to us-east-1
             value: "{{ .Values.env.AWS_S3_REGION_NAME }}"
-        # One replica: the PodDisruptionBudget must not block a node drain.
-        pdb:
-          maxUnavailable: 1
-        resources:
-          requests:
-            cpu: 100m
-            memory: 256Mi
-          limits:
-            memory: 512Mi
         snapshot:
-          cron: "*/5 * * * *"
           # A private bucket instead of a PVC; credentials from Pod Identity.
           dir: '{{ required "set app.extraManifests.dragonfly.spec.snapshot.dir (s3://<bucket>)" "" }}'

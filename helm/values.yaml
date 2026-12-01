@@ -1,6 +1,7 @@
-# Production-like base. Every deployment layers one target overlay on top:
-#   tc-talos alpha: values/alpha.yaml     (+ deploy-repo values)
-#   AWS EKS:        values/aws.yaml       (+ deploy-repo values)
+# Production-like base. Every deployment layers these files on top, in this order,
+# then its deploy-repo values:
+#   tc-talos alpha: values/operators/dragonfly.yaml, values/traefik.yaml, values/alpha.yaml
+#   AWS EKS:        values/operators/dragonfly.yaml, values/traefik.yaml, values/aws.yaml
 # All keys sit under `app:`, the banjo-helm dependency alias in Chart.yaml.
 # Full key reference: banjo-helm chart/values.yaml at the version in Chart.yaml.
 app:
@@ -90,8 +91,8 @@ app:
         activeDeadlineSeconds: 1500
 
   # Non-secret env: rendered into a ConfigMap (envFrom). String values are
-  # tpl-evaluated. Target overlays and deploy values add POSTGRES_*, CACHE_REDIS_URL,
-  # CELERY_REDIS_URL.
+  # tpl-evaluated. values/operators/dragonfly.yaml adds CACHE_REDIS_URL and
+  # CELERY_REDIS_URL; deploy values add POSTGRES_*.
   # Variable reference: the Configuration table of each component doc.
   env:
     APP_ENVIRONMENT: production
@@ -108,8 +109,8 @@ app:
     AWS_S3_REGION_NAME: us-east-1
     # AWS_S3_MEDIA_BUCKET_NAME, AWS_S3_STATIC_BUCKET_NAME: per deployment (required)
 
-  # Secret env from a Secret managed outside this chart, per deployment. Keys per target:
-  # tc-talos alpha: DJANGO_SECRET_KEY and SENTRY_DSN; values/alpha.yaml reads the
-  #   other keys from banjo-alpha-deps Secrets.
-  # AWS: filled by the deploy repo's ExternalSecret (values/aws.yaml).
-  extraSecretsName: extra-secrets
+  # Secret env: extraSecretsName names a Secret made outside this chart. It is set
+  # where that Secret is defined, not here. Where and keys per target:
+  # tc-talos alpha: deploy-repo values; DJANGO_SECRET_KEY and SENTRY_DSN. The deploy
+  #   values read the other keys from banjo-alpha-deps Secrets (extraEnvVars).
+  # AWS: values/aws.yaml; filled by the deploy repo's ExternalSecret.

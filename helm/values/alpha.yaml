@@ -1,43 +1,12 @@
-# tc-talos alpha: backing services from banjo-alpha-deps (tcpg, dragonfly, minio),
-# deployed in the same namespace by the alpha deploy repo. Layer over values.yaml.
-# The alpha deploy repo sets api.ingress.host and supplies
-# DJANGO_SECRET_KEY either in an `extra-secrets` Secret (extraSecretsName in
-# values.yaml) or through `secrets` with `extraSecretsName: ""`.
+# tc-talos alpha. Layer over values.yaml, values/operators/dragonfly.yaml and
+# values/traefik.yaml. The alpha deploy-repo values wire the backing services from
+# banjo-alpha-deps and name the extraSecretsName Secret; tests/alpha.yaml has their
+# shape.
 app:
   environment: ALPHA
 
   env:
     APP_ENVIRONMENT: alpha
-    CACHE_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/0"
-    CELERY_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/1"
     SENTRY_TRACES_SAMPLE_RATE: "1.0"
     # No Sentry Crons check-ins: a stopped alpha beat would open missed-run issues.
     SENTRY_MONITOR_CELERY_BEAT_TASKS: "false"
-    # Storage (S3): buckets in banjo-alpha-deps minio (minio.provisioning.buckets);
-    # endpoint, region and keys come from the minio-s3-credential Secret below.
-    AWS_S3_MEDIA_BUCKET_NAME: media
-    AWS_S3_STATIC_BUCKET_NAME: static
-
-  # Dict form: deploy values deep-merge by variable name.
-  extraEnvVars:
-    # banjo-alpha-deps tcpg; key names match the app's.
-    POSTGRES_HOST:
-      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_HOST}}
-    POSTGRES_PORT:
-      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_PORT}}
-    POSTGRES_DB:
-      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_DB}}
-    POSTGRES_USER:
-      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_USER}}
-    POSTGRES_PASSWORD:
-      valueFrom: {secretKeyRef: {name: tcpg-pg-credential, key: POSTGRES_PASSWORD}}
-    # banjo-alpha-deps minio; S3_ENDPOINT_URL is the public MinIO ingress URL, so
-    # presigned URLs open in a browser.
-    AWS_S3_ENDPOINT_URL:
-      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_ENDPOINT_URL}}
-    AWS_S3_REGION_NAME:
-      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_REGION}}
-    AWS_S3_ACCESS_KEY_ID:
-      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_ACCESS_KEY_ID}}
-    AWS_S3_SECRET_ACCESS_KEY:
-      valueFrom: {secretKeyRef: {name: minio-s3-credential, key: S3_SECRET_ACCESS_KEY}}

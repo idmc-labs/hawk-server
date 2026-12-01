@@ -20,22 +20,23 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 ## Every deployment
 
-- [ ] Secret `extra-secrets` (name set by `extraSecretsName` in `helm/values.yaml`) with `DJANGO_SECRET_KEY` and `SENTRY_DSN`. On alpha only `DJANGO_SECRET_KEY` is required. Neither target puts S3 keys there: alpha reads them from `minio-s3-credential`, AWS uses Pod Identity.
+- [ ] Secret `extra-secrets` (named by `extraSecretsName`: in the deploy values on tc-talos, in `helm/values/aws.yaml` on AWS) with `DJANGO_SECRET_KEY` and `SENTRY_DSN`. On alpha only `DJANGO_SECRET_KEY` is required. Neither target puts S3 keys there: alpha reads them from `minio-s3-credential`, AWS uses Pod Identity.
 - [ ] Sentry project for hawk-server; its DSN goes in `SENTRY_DSN`.
 - [ ] Sentry alert rules for the issues of the Crons monitors, one per beat job, on targets where `SENTRY_MONITOR_CELERY_BEAT_TASKS` is not `false`.
-- [ ] Ingress host in `app.api.ingress.host`, plus `app.api.ingress.className`. `APP_DOMAIN` is built from the host.
+- [ ] Ingress host in `app.api.ingress.host` (`helm/values/traefik.yaml` sets the class). `APP_DOMAIN` is built from the host.
 - [ ] PostgreSQL database with backups.
 - [ ] PostGIS available on that database. `migrate` runs `CREATE EXTENSION IF NOT EXISTS postgis` (migration `common.0001_postgis`), which needs a role allowed to create the extension, unless it already exists.
-- [ ] Dragonfly (or Redis) for the cache and the Celery broker.
+- [ ] Dragonfly operator in the cluster: `helm/values/operators/dragonfly.yaml` deploys Dragonfly for the cache and the Celery broker. tc-talos has the operator.
 - [ ] Two buckets: media (private, served through presigned URLs) and static (public read; the collect-static hook uploads to it). Add CORS only if a frontend fetches from them.
 - [ ] First admin user: run `./manage.py createsuperuser` once in each environment.
 
 ## tc-talos alpha
 
-- [ ] Deployment entry: chart `hawk-helm` (or `hawk-dev-helm` for a `project/*` build) at a target revision, value file `values/alpha.yaml`, `app.api.ingress.host` and `app.api.ingress.className: traefik`.
-- [ ] Shared alpha dependencies enabled for hawk: a PostgreSQL database, Dragonfly, and MinIO with buckets `media` and `static` (anonymous download on `static`). No mail server.
+- [ ] Deployment entry: chart `hawk-helm` (or `hawk-dev-helm` for a `project/*` build) at a target revision, value files `values/operators/dragonfly.yaml`, `values/traefik.yaml`, `values/alpha.yaml` in that order, and `app.api.ingress.host`.
+- [ ] Deploy values with the wiring of `helm/tests/alpha.yaml`: `extraEnvVars` to the database and S3 server Secrets, bucket names.
+- [ ] Shared alpha dependencies enabled for hawk: a PostgreSQL database and an S3 server with buckets `media` and `static` (anonymous download on `static`). No mail server. Not Dragonfly: turn off the shared one, because the chart deploys Dragonfly under the same Service name.
 - [ ] PostGIS on the shared alpha PostgreSQL: support unknown. Confirm the server has PostGIS installed and that hawk's role can create the extension (or have it created once in hawk's database) before the first alpha deploy.
-- [ ] `extra-secrets` with `DJANGO_SECRET_KEY` (and `SENTRY_DSN` if alpha reports errors) in the alpha namespace, or chart `secrets` with `extraSecretsName: ""`.
+- [ ] `extra-secrets` with `DJANGO_SECRET_KEY` (and `SENTRY_DSN` if alpha reports errors) in the alpha namespace, named by `extraSecretsName: extra-secrets` in the deploy values, or chart `secrets` and no `extraSecretsName`.
 
 ## AWS (EKS + RDS)
 
@@ -54,7 +55,7 @@ Terraform (IDMC Terraform repo, modelled on helix-server's module), per environm
 
 Deploy repo (IDMC ArgoCD repo):
 
-- [ ] ArgoCD Application: chart `hawk-helm` from `ghcr.io/idmc-labs` (OCI, no scheme) at a tag build revision, a pinned `helm.releaseName`, value file `values/aws.yaml`, destination namespace = the namespace of the Pod Identity associations. A private chart package needs an ArgoCD OCI repository Secret; a private image needs pull credentials on the nodes.
+- [ ] ArgoCD Application: chart `hawk-helm` from `ghcr.io/idmc-labs` (OCI, no scheme) at a tag build revision, a pinned `helm.releaseName`, value files `values/operators/dragonfly.yaml`, `values/traefik.yaml`, `values/aws.yaml` in that order, destination namespace = the namespace of the Pod Identity associations. A private chart package needs an ArgoCD OCI repository Secret; a private image needs pull credentials on the nodes.
 - [ ] `valuesObject.app`: `api.ingress.host`, `env.AWS_S3_REGION_NAME`, `extraManifests.dragonfly.spec.snapshot.dir` (`s3://` and the snapshot bucket), and `env.APP_ENVIRONMENT: staging` for a staging environment. Map keys and scalars only: a list replaces the chart's whole list.
 - [ ] ExternalSecret under `app.extraManifests.extra-secrets` (format in `helm/tests/aws.yaml`), `target.name` equal to `extraSecretsName`: one entry per SSM parameter, plus `POSTGRES_USER` and `POSTGRES_PASSWORD` from the RDS-managed secret.
 - [ ] The app namespace in the `conditions` of both ClusterSecretStores (SSM Parameter Store and Secrets Manager).
