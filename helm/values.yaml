@@ -83,6 +83,9 @@ app:
       wait-for-resources:
         # One flag per backing service; same flags as scripts/run_web.sh.
         command: ["./manage.py", "wait_for_resources", "--db", "--cache", "--celery-broker", "--s3"]
+        # Fails the Job after two wait_for_resources timeouts (600 s each) plus pod
+        # start and retry delay, instead of up to seven runs (Kubernetes backoffLimit 6).
+        activeDeadlineSeconds: 1500
 
   # Non-secret env: rendered into a ConfigMap (envFrom). String values are
   # tpl-evaluated. Target overlays and deploy values add POSTGRES_*, CACHE_REDIS_URL,

@@ -561,6 +561,7 @@ metadata:
     environment: PROD
     release: release-name
 spec:
+  activeDeadlineSeconds: 1500
   template:
     metadata:
       annotations:

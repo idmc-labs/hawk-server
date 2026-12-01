@@ -662,6 +662,7 @@ metadata:
     environment: ALPHA-1
     release: release-name
 spec:
+  activeDeadlineSeconds: 1500
   template:
     metadata:
       annotations:
