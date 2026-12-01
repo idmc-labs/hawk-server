@@ -2,7 +2,8 @@
 # Dragonfly operator, both in the app namespace. Layer over values.yaml.
 # Per deployment: ObjectStore destinationPath, storage sizes and classes, and the
 # `cnpg-barman-s3-creds` Secret (keys ACCESS_KEY_ID, ACCESS_SECRET_KEY).
-# Image pins: keep PostgreSQL and Dragonfly in step with docker-compose.yml.
+# Image pins: keep the PostgreSQL major and Dragonfly version in step with
+# docker-compose.yml.
 app:
   # Dict form: deploy values deep-merge into each manifest by key.
   # Strings in these manifests are tpl-evaluated by banjo-helm.

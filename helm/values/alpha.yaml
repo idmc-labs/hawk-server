@@ -1,6 +1,6 @@
 # tc-talos alpha: backing services from banjo-alpha-deps (tcpg, dragonfly, minio),
-# deployed in the same namespace by toggle-alpha-deploy. Layer over values.yaml.
-# toggle-alpha-deploy sets api.ingress.host and supplies
+# deployed in the same namespace by the alpha deploy repo. Layer over values.yaml.
+# The alpha deploy repo sets api.ingress.host and supplies
 # DJANGO_SECRET_KEY either in an `extra-secrets` Secret (extraSecretsName in
 # values.yaml) or through `secrets` with `extraSecretsName: ""`.
 app:

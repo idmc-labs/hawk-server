@@ -33,7 +33,8 @@ jobs:
       docker__migration_dummy_test: main.tests.test_fake.FakeTest
       docker__run_graphql_check: true
       docker__compose_test_cmd: ./scripts/run_tests.sh
-      # Job: Helm. helm patch releases change snapshot whitespace: bump with the alpine/helm tag in AGENTS.md.
+      # Job: Helm. Pin exact: a helm patch release changes snapshot whitespace, so
+      # bump helm__version together with regenerated snapshots.
       helm__chart_directory: ./helm
       helm__version: v4.2.4
       # Publish

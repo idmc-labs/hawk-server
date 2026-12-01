@@ -1,4 +1,4 @@
-# Dummy values a real tc-talos alpha deployment supplies (toggle-alpha-deploy).
+# Dummy values a real tc-talos alpha deployment supplies (deploy-repo values).
 app:
   environment: ALPHA-1
   api:

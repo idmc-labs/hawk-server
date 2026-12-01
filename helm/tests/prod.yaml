@@ -1,4 +1,4 @@
-# Dummy values a real tc-talos prod deployment supplies (k8s-apps).
+# Dummy values a real tc-talos prod deployment supplies (deploy-repo values).
 app:
   api:
     ingress:
