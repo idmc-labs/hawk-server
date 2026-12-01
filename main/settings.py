@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 import environ
 from django.core.exceptions import ImproperlyConfigured
 
+from main.logging import log_render_extra_context
 from main.sentry import init_sentry
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -220,24 +221,38 @@ else:
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
 
-# Logging
+# Logging: one console handler. The render_extra_context filter adds the thread
+# name and the `extra=log_extra(...)` context to each line (main/logging.py).
+APP_LOG_LEVEL = env.str("APP_LOG_LEVEL")
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "render_extra_context": {
+            "()": "django.utils.log.CallbackFilter",
+            "callback": log_render_extra_context,
+        },
+    },
     "formatters": {
         "simple": {
-            "format": "%(asctime)s %(levelname)s %(name)s: %(message)s",
+            "format": "%(asctime)s %(_thread_name)s/%(levelname)s %(name)s: %(message)s%(_context)s",
+            "datefmt": "%Y-%m-%dT%H:%M:%S%z",
         },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "simple",
+            "filters": ["render_extra_context"],
         },
+    },
+    "loggers": {
+        name: {"level": APP_LOG_LEVEL, "handlers": ["console"], "propagate": False}
+        for name in ("apps", "main", "celery", "django")
     },
     "root": {
         "handlers": ["console"],
-        "level": env.str("APP_LOG_LEVEL"),
+        "level": APP_LOG_LEVEL,
     },
 }
 

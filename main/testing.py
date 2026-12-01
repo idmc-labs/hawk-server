@@ -1,11 +1,18 @@
+import contextlib
 import json
 import typing
+from collections.abc import Iterator
+from unittest import mock
 
+import sentry_sdk
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase as BaseTestCase
 from django.test import override_settings
+from sentry_sdk.envelope import Envelope
+from sentry_sdk.transport import Transport
 
 from main.graphql.schema import UPLOAD_PREFLIGHT_HEADER
+from main.sentry import init_sentry
 
 
 @override_settings(
@@ -56,3 +63,44 @@ class TestCase(BaseTestCase):
         else:
             assert "errors" not in content, content
         return content
+
+
+class _ListTransport(Transport):
+    def __init__(self, envelopes: list[Envelope]) -> None:
+        super().__init__()
+        self.envelopes = envelopes
+
+    @typing.override
+    def capture_envelope(self, envelope: Envelope) -> None:
+        self.envelopes.append(envelope)
+
+
+@contextlib.contextmanager
+def capture_sentry(**init_sentry_kwargs: typing.Any) -> Iterator[list[Envelope]]:
+    """Run `init_sentry()` with a transport that appends every envelope to the yielded list.
+
+    Nothing is sent. On exit the SDK is inactive again, as in a process without `SENTRY_DSN`.
+    """
+    envelopes: list[Envelope] = []
+    sdk_init = sentry_sdk.init
+
+    def init_with_list_transport(**options: typing.Any) -> typing.Any:
+        return sdk_init(**options, transport=_ListTransport(envelopes))
+
+    kwargs = {
+        "dsn": "https://key@sentry.example.com/1",
+        "environment": "test",
+        "release": "",
+        "app_type": "test",
+        "traces_sample_rate": 0.0,
+        **init_sentry_kwargs,
+    }
+    with mock.patch("sentry_sdk.init", side_effect=init_with_list_transport):
+        init_sentry(**kwargs)
+        try:
+            yield envelopes
+        finally:
+            sentry_sdk.get_client().close()
+            global_scope = sentry_sdk.get_global_scope()
+            global_scope.set_client(None)
+            global_scope.remove_tag("app_type")
