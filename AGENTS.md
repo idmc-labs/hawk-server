@@ -36,11 +36,11 @@ schema.graphql        committed GraphQL schema
 ## Rules
 
 1. Settings live in one file, `main/settings.py`. Its first statement after imports is `env = environ.Env(...)`, which declares every environment variable with its type and, if optional, its default. Read values with typed accessors (`env.str`, `env.bool`, `env.int`, `env.list`). Add no settings modules per environment.
-2. A new environment variable goes in `environ.Env(...)`, in the `x-server` `environment` block of `docker-compose.yml` when local dev needs a value, and in `helm/values.yaml` (or the deploy Secret, for secrets) when deployments need it.
+2. A new environment variable goes in `environ.Env(...)`, in the `x-server` `environment` block of `docker-compose.yml` when local dev needs a value, and in `helm/values.yaml` (or the deployment Secret, for secrets) when deployments need it.
 3. No `.env.sample`. Local defaults live in the `x-server` `environment` block of `docker-compose.yml`. A gitignored `.env` overrides them.
 4. Dependencies are managed with uv, with `[tool.uv] package = false`. `uv.lock` is committed and every install uses `--locked`.
 5. `banjo_utils.health.HealthProbeMiddleware` is the first entry in `MIDDLEWARE`.
-6. Wait for backing services with `./manage.py wait_for_resources` and always pass explicit flags (`--db`, `--cache`, `--celery-broker`, `--s3`), one per service the process uses. Never call it without flags. The `docker__wait_cmd` input in both workflows matches the line in `scripts/run_web.sh`.
+6. Wait for backing services with `./manage.py wait_for_resources` and always pass explicit flags (`--db`, `--cache`, `--celery-broker`, `--s3`), one per service the process uses. Never call it without flags. The `docker__wait_cmd` input in both workflows and the helm `wait-for-resources` hook match the line in `scripts/run_web.sh`.
 7. The API is GraphQL (strawberry-graphql-django). `schema.graphql` is committed; regenerate it with `./manage.py graphql_schema` after any schema change. `main/tests/test_schema.py` and CI fail when it is stale.
 8. Migrations are committed. `./manage.py makemigrations --check --dry-run` must report no changes. A migration that adds a geometry field depends on `("common", "0001_postgis")`, which creates the PostGIS extension.
 9. Tests use pytest-django and live in `test_*.py` files. Test classes that use the database or the GraphQL client extend `main.testing.TestCase`.
@@ -48,12 +48,13 @@ schema.graphql        committed GraphQL schema
 11. Pin exact versions. When a version appears in more than one file, change every copy in the same commit. Versions are pinned in:
     - `pyproject.toml` and `uv.lock`: Python dependencies, banjo-utils git tag. `.python-version`: Python.
     - `Dockerfile`: uv and the Python base image. The GDAL, GEOS and PROJ package names carry library versions of the base image's Debian release; update them when that release changes.
-    - `docker-compose.yml`: PostgreSQL with PostGIS (`postgis/postgis:<postgres major>-<postgis minor>`), Dragonfly, SeaweedFS. `helm/values/operators.yaml` pins the same PostgreSQL major and Dragonfly version.
+    - `docker-compose.yml`: PostgreSQL with PostGIS (`postgis/postgis` tag: PostgreSQL major and PostGIS minor, for example `18-3.6`), Dragonfly, SeaweedFS. `helm/values/operators.yaml` pins the same PostgreSQL major and Dragonfly version.
     - `helm/Chart.yaml` and `helm/Chart.lock`: banjo-helm.
     - `.github/workflows/*.yml`: banjo-action ref and `helm__version`, which must match the `alpine/helm` tag in the commands below. A helm patch release can change snapshot whitespace.
     - `.pre-commit-config.yaml`: hook revs (the `uv-pre-commit` rev matches the uv version in `Dockerfile`).
     - `.gitmodules`: fugit branch (tag).
-12. No git hooks are installed. Run pre-commit by hand before committing. CI runs pre-commit and lints commit messages (Conventional Commits).
+12. No git hooks are installed. Run pre-commit by hand before committing (command below). CI runs pre-commit; its commit lint blocks only `fixup!`, `amend!` and `squash!` subjects, so check the Conventional Commits format by hand with the `commitizen` hook (command below).
+13. Record every deviation from these rules, and every skipped component, with its reason in this file.
 
 ## Commands
 
@@ -62,12 +63,13 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 | Task | Command |
 | --- | --- |
 | Build images | `docker compose build` |
+| Migrate (on a fresh database, before `docker compose up`: the first start and after `docker compose down -v`; worker and beat do not wait for migrations) | `docker compose run --rm web ./manage.py migrate` |
 | Start the stack | `docker compose up` |
-| Migrate (also after the first `up` on a fresh database) | `docker compose run --rm web ./manage.py migrate` |
 | New migrations | `docker compose run --rm web ./manage.py makemigrations` |
 | Tests | `docker compose run --rm web pytest` |
 | Regenerate `schema.graphql` | `docker compose run --rm web ./manage.py graphql_schema` |
 | Lint, format, type check (stage new files first: pre-commit skips untracked files) | `uv run pre-commit run --all-files` |
+| Check the last commit message (Conventional Commits) | `msg=$(git rev-parse --git-path COMMIT_EDITMSG) && git log -1 --format=%B > "$msg" && uv run pre-commit run commitizen --hook-stage commit-msg --commit-msg-filename "$msg"` |
 | Build helm dependencies (once, into the ignored `helm/charts/`) | `docker run --rm -v "$PWD":/src -w /src/helm -e HOME=/tmp --user "$(id -u):$(id -g)" alpine/helm:4.2.4 dependency build .` |
 | Helm snapshot check | `docker run --rm -v "$PWD":/src -w /src/helm -e HOME=/tmp --user "$(id -u):$(id -g)" --entrypoint ./update-snapshots.sh alpine/helm:4.2.4 --check-diff-only` |
 | Regenerate helm snapshots (after any `helm/` change) | the snapshot check command without `--check-diff-only` |
@@ -76,5 +78,11 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 ## CI and releases
 
 - `ci.yml` runs on pull requests: commit lint, pre-commit, image build, migration check, GraphQL schema check, tests, helm lint and snapshot check. Nothing is pushed.
-- `helm-publish.yml` runs on pushes to `develop` and `project/*`, on `v*.*.*` tags and by hand. It pushes the image `ghcr.io/idmc-labs/hawk-server` and the chart `oci://ghcr.io/idmc-labs/hawk-helm`; a tag also creates the GitHub Release.
+- `helm-publish.yml` runs on pushes to `develop` and `project/*`, on `v*.*.*` tags and by hand (`gh workflow run helm-publish.yml --ref` with a branch or tag). It pushes the image `ghcr.io/idmc-labs/hawk-server` and the chart `oci://ghcr.io/idmc-labs/hawk-helm`; a branch with a `/` publishes `hawk-server-dev` and `hawk-dev-helm` instead. A tag also creates the GitHub Release.
 - `develop` is the default branch. Commits follow Conventional Commits.
+
+## Deviations
+
+- PostGIS (GeoDjango): database engine `django.contrib.gis.db.backends.postgis`, GDAL, GEOS and PROJ runtime libraries in `Dockerfile`, and the `common.0001_postgis` extension migration (rule 8).
+- `docker-compose.yml` pins the PostgreSQL major and PostGIS minor (`postgis/postgis:18-3.6`) instead of an exact PostgreSQL version: the PostGIS image publishes no tag with the PostgreSQL minor version.
+- `helm-publish.yml` also publishes from `feat/blueprint-setup` until the setup PR merges, to test publishing before merge ([`CHECKLIST.md`](CHECKLIST.md)).
