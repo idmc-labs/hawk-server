@@ -12,7 +12,7 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 ## GitHub (idmc-labs org admin)
 
 - [x] `develop` exists and is the default branch.
-- [ ] Actions policy allows the `toggle-corp/banjo-action` reusable workflow, `toggle-corp/commit-lint`, and the actions banjo-action calls (`actions/*`, `docker/*`, `azure/setup-helm`, `astral-sh/setup-uv`, `awalsh128/cache-apt-pkgs-action`, `orhun/git-cliff-action`, `softprops/action-gh-release`).
+- [ ] Actions policy allows the `toggle-corp/banjo-action` reusable workflow, `toggle-corp/commit-lint`, and the actions banjo-action calls (`actions/*`, `docker/*`, `azure/setup-helm`, `astral-sh/setup-uv`, `awalsh128/cache-apt-pkgs-action`, `taiki-e/install-action`, `orhun/git-cliff-action`, `softprops/action-gh-release`).
 - [ ] Workflow token settings do not cap `GITHUB_TOKEN` below `contents: write` and `packages: write` for this repo (the publish workflow asks for both).
 - [ ] After the first publish, make the image packages public: `ghcr.io/idmc-labs/hawk-server` (`develop` and tags) and `hawk-server-dev` (branches with a `/`, such as `project/*`).
 - [ ] Chart packages `hawk-helm` and `hawk-dev-helm` (same split as the images): make them public, or give every cluster that deploys hawk pull credentials. Give this repo write access to the chart packages if the first publish does not link them.

@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   pipeline:
-    uses: toggle-corp/banjo-action/.github/workflows/pipeline.yml@feat/commit-lint-conventional
+    uses: toggle-corp/banjo-action/.github/workflows/pipeline.yml@v0.6.0
     with:
       # Job: Test (docker compose)
       docker__compose_file: docker-compose.yml
