@@ -2,7 +2,7 @@
 
 Processing service that runs IDMC data-team jobs. Django, GraphQL API, Celery workers.
 
-blueprint: django-v0.1.0-dev0
+blueprint: django-v0.1.0-dev1
 
 ## Stack
 
