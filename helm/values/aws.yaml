@@ -1,0 +1,52 @@
+# AWS EKS: PostgreSQL on Amazon RDS, S3 through EKS Pod Identity (no static keys),
+# Dragonfly snapshots in S3. Terraform creates every AWS resource; nothing in this
+# chart does. Layer over values.yaml, values/operators/dragonfly.yaml and
+# values/traefik.yaml, in that order.
+# The AWS deploy repo sets api.ingress.host, env.AWS_S3_REGION_NAME,
+# extraManifests.dragonfly.spec.snapshot.dir and the ExternalSecret
+# extraManifests.extra-secrets that fills the extraSecretsName Secret (POSTGRES_*,
+# DJANGO_SECRET_KEY, SENTRY_DSN, bucket names); tests/aws.yaml has an example of
+# each. Deploy values set map keys and scalars only: a list (spec.args, spec.env)
+# replaces the whole list.
+app:
+  # EKS Pod Identity: Terraform associates the app IAM role with ServiceAccount
+  # <namespace>/<fullnameOverride>. banjo-helm creates it and sets it on the api,
+  # worker, beat, CronJob and hook pods.
+  serviceAccount:
+    create: true
+
+  env:
+    POSTGRES_SSLMODE: require
+    # Region of the buckets, also used for the Dragonfly snapshot bucket.
+    AWS_S3_REGION_NAME: '{{ required "set app.env.AWS_S3_REGION_NAME (bucket region)" "" }}'
+    # AWS_S3_ACCESS_KEY_ID: unset. boto3 reads the Pod Identity credentials
+    # through its default credential chain.
+
+  # target.name of the deploy repo's ExternalSecret.
+  extraSecretsName: extra-secrets
+
+  # Dict form: deploy values deep-merge into each manifest by key.
+  # Strings in these manifests are tpl-evaluated by banjo-helm.
+  extraManifests:
+    # Terraform associates the snapshot IAM role with ServiceAccount
+    # <namespace>/dragonfly. The Dragonfly operator does not create it.
+    dragonfly-service-account:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: dragonfly
+
+    # S3 snapshots on top of values/operators/dragonfly.yaml. spec.replicas stays 1
+    # there: every replica would write the same snapshot.
+    dragonfly:
+      spec:
+        serviceAccountName: dragonfly
+        args:
+          - --dbfilename=mainSnapshot  # keeps one snapshot
+          - --proactor_threads=2  # Dragonfly needs 256 MiB per thread; 2 fit the 512Mi limit
+        env:
+          - name: AWS_REGION  # Dragonfly's S3 client defaults to us-east-1
+            value: "{{ .Values.env.AWS_S3_REGION_NAME }}"
+        snapshot:
+          # A private bucket instead of a PVC; credentials from Pod Identity.
+          dir: '{{ required "set app.extraManifests.dragonfly.spec.snapshot.dir (s3://<bucket>)" "" }}'

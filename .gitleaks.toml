@@ -1,0 +1,11 @@
+# gitleaks config for the pre-commit hook and full scans (`gitleaks git`, `gitleaks dir`).
+# Default rules plus narrow allowlists for known false positives.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "helm snapshots: checksum/secret is the SHA-256 digest of the rendered Secret, not a secret"
+condition = "AND"
+paths = ['''(^|/)helm/snapshots/[^/]+\.yaml$''']
+regexTarget = "line"
+regexes = ['''^\s*checksum/secret: [0-9a-f]{64}$''']

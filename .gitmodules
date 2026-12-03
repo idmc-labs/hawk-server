@@ -1,0 +1,5 @@
+# Sync this with ./fugit/scripts/sub-module-sync.sh
+[submodule "fugit"]
+	path = fugit
+	url = https://github.com/toggle-corp/fugit
+	branch = v0.3.3

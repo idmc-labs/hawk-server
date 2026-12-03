@@ -1,0 +1,12 @@
+# tc-talos alpha. Layer over values.yaml, values/operators/dragonfly.yaml and
+# values/traefik.yaml. The alpha deploy-repo values wire the backing services from
+# banjo-alpha-deps and name the extraSecretsName Secret; tests/alpha.yaml has their
+# shape.
+app:
+  environment: ALPHA
+
+  env:
+    APP_ENVIRONMENT: alpha
+    SENTRY_TRACES_SAMPLE_RATE: "1.0"
+    # No Sentry Crons check-ins: a stopped alpha beat would open missed-run issues.
+    SENTRY_MONITOR_CELERY_BEAT_TASKS: "false"

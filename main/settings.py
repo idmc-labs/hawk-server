@@ -1,0 +1,274 @@
+import tempfile
+from pathlib import Path
+from urllib.parse import urlparse
+
+import django_stubs_ext
+import environ
+from django.core.exceptions import ImproperlyConfigured
+
+from main.cronjobs import BEAT_SCHEDULES, SENTRY_MONITOR_CONFIGS, CeleryQueue
+from main.logging import log_render_extra_context
+from main.sentry import init_sentry
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Every environment variable the project reads is declared here with its type and,
+# when optional, its default. Variables without a default are required.
+env = environ.Env(
+    # Django
+    DJANGO_DEBUG=(bool, False),
+    DJANGO_SECRET_KEY=str,
+    DJANGO_TIME_ZONE=(str, "UTC"),
+    DJANGO_ALLOWED_HOSTS=(list, []),
+    DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
+    DJANGO_APP_TYPE=(str, "web"),  # web, worker, beat; banjo-helm sets it per component
+    # App
+    APP_ENVIRONMENT=(str, "development"),  # development, alpha, staging, production
+    APP_DOMAIN=str,  # Public URL of this backend, e.g. https://api.example.com
+    APP_LOG_LEVEL=(str, "INFO"),
+    APP_RELEASE=(str, ""),  # Image tag of this build; Sentry release
+    # Database
+    POSTGRES_DB=str,
+    POSTGRES_USER=str,
+    POSTGRES_PASSWORD=str,
+    POSTGRES_HOST=str,
+    POSTGRES_PORT=(int, 5432),
+    POSTGRES_SSLMODE=(str, "prefer"),  # libpq sslmode: prefer, require, verify-full, ...
+    # Cache (Redis protocol; Dragonfly in every target)
+    CACHE_REDIS_URL=str,  # redis://dragonfly:6379/0
+    # Celery broker and result backend (Redis protocol; Dragonfly in every target)
+    CELERY_REDIS_URL=str,  # redis://dragonfly:6379/1
+    CELERY_TASK_ALWAYS_EAGER=(bool, False),  # true runs tasks inline in the caller, without a worker
+    # Sentry
+    SENTRY_DSN=(str, ""),  # Empty: Sentry is not initialized
+    SENTRY_TRACES_SAMPLE_RATE=(float, 0.0),  # 0.0 to 1.0; /healthz/* requests are never sampled
+    SENTRY_MONITOR_CELERY_BEAT_TASKS=(bool, True),  # Sentry Crons check-ins for the beat jobs in main/cronjobs.py
+    # Storage (S3). false: local filesystem under .data/
+    AWS_S3_ENABLED=(bool, False),
+    AWS_S3_ENDPOINT_URL=(str, ""),  # Empty: AWS S3 for AWS_S3_REGION_NAME
+    AWS_S3_PUBLIC_ENDPOINT_URL=(str, ""),  # Endpoint in file URLs, when browsers reach S3 elsewhere
+    AWS_S3_REGION_NAME=(str, "us-east-1"),
+    AWS_S3_ACCESS_KEY_ID=(str, ""),  # Empty: boto3 default credential chain
+    AWS_S3_SECRET_ACCESS_KEY=(str, ""),
+    AWS_S3_MEDIA_BUCKET_NAME=(str, ""),  # Private; required when AWS_S3_ENABLED
+    AWS_S3_STATIC_BUCKET_NAME=(str, ""),  # Public read; required when AWS_S3_ENABLED
+    AWS_S3_STATIC_CUSTOM_DOMAIN=(str, ""),  # e.g. a CloudFront host; empty: URLs on the S3 endpoint
+)
+
+DEBUG = env.bool("DJANGO_DEBUG")
+SECRET_KEY = env.str("DJANGO_SECRET_KEY")
+APP_ENVIRONMENT = env.str("APP_ENVIRONMENT")
+APP_TYPE = env.str("DJANGO_APP_TYPE")
+
+APP_DOMAIN = urlparse(env.str("APP_DOMAIN"))
+APP_ORIGIN = f"{APP_DOMAIN.scheme}://{APP_DOMAIN.netloc}"
+
+ALLOWED_HOSTS = [APP_DOMAIN.hostname, *env.list("DJANGO_ALLOWED_HOSTS")]
+CSRF_TRUSTED_ORIGINS = [APP_ORIGIN, *env.list("DJANGO_CSRF_TRUSTED_ORIGINS")]
+
+# TLS terminates at the ingress, which sets X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = APP_DOMAIN.scheme == "https"
+CSRF_COOKIE_SECURE = APP_DOMAIN.scheme == "https"
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.gis",
+    # External
+    "strawberry_django",
+    "banjo_utils",
+    # Internal
+    "apps.common",
+    "apps.users",
+    "apps.notes",
+]
+
+MIDDLEWARE = [
+    # Serves /healthz/live/ and /healthz/ready/ before ALLOWED_HOSTS and any other middleware.
+    "banjo_utils.health.HealthProbeMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "main.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "main.wsgi.application"
+ASGI_APPLICATION = "main.asgi.application"
+
+# Database
+DATABASES = {
+    "default": {
+        "ENGINE": "django.contrib.gis.db.backends.postgis",
+        "NAME": env.str("POSTGRES_DB"),
+        "USER": env.str("POSTGRES_USER"),
+        "PASSWORD": env.str("POSTGRES_PASSWORD"),
+        "HOST": env.str("POSTGRES_HOST"),
+        "PORT": env.int("POSTGRES_PORT"),
+        "OPTIONS": {"sslmode": env.str("POSTGRES_SSLMODE")},
+    },
+}
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Cache
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env.str("CACHE_REDIS_URL"),
+        "KEY_PREFIX": "dj-cache",
+    },
+}
+
+# Celery: read by main/celery.py through the CELERY_ namespace
+CELERY_BROKER_URL = env.str("CELERY_REDIS_URL")
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TIMEZONE = env.str("DJANGO_TIME_ZONE")
+CELERY_TASK_DEFAULT_QUEUE = CeleryQueue.default.name
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER")
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_SOFT_TIME_LIMIT = 30 * 60
+CELERY_TASK_TIME_LIMIT = 35 * 60
+# Touches $BANJO_CELERY_HEARTBEAT_FILE (default /tmp/celery_beat_heartbeat) after each tick; banjo-celery-probe reads it.
+CELERY_BEAT_SCHEDULER = "banjo_utils.celery_health.persistent.HeartbeatPersistentScheduler"
+CELERY_BEAT_SCHEDULE_FILENAME = str(Path(tempfile.gettempdir()) / "celerybeat-schedule")
+# Jobs are defined in SCHEDULES in main/cronjobs.py.
+CELERY_BEAT_SCHEDULE = BEAT_SCHEDULES
+
+# Auth
+AUTH_USER_MODEL = "users.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+# Internationalization
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = env.str("DJANGO_TIME_ZONE")
+USE_I18N = True
+USE_TZ = True
+
+# Storage: STORAGES["default"] holds uploads (media), STORAGES["staticfiles"] holds
+# collectstatic output. Both are S3 buckets when AWS_S3_ENABLED, else local directories.
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / ".data/static"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / ".data/media"
+AWS_S3_ENABLED = env.bool("AWS_S3_ENABLED")
+if AWS_S3_ENABLED:
+    for name in ("AWS_S3_MEDIA_BUCKET_NAME", "AWS_S3_STATIC_BUCKET_NAME"):
+        if not env.str(name):
+            raise ImproperlyConfigured(f"{name} is required when AWS_S3_ENABLED is true")
+    s3_options = {
+        "endpoint_url": env.str("AWS_S3_ENDPOINT_URL") or None,
+        "public_endpoint_url": env.str("AWS_S3_PUBLIC_ENDPOINT_URL") or None,
+        "region_name": env.str("AWS_S3_REGION_NAME"),
+        "access_key": env.str("AWS_S3_ACCESS_KEY_ID") or None,
+        "secret_key": env.str("AWS_S3_SECRET_ACCESS_KEY") or None,
+        "signature_version": "s3v4",
+        "default_acl": None,  # objects inherit the bucket's access; the static bucket policy allows public reads
+    }
+    storage_backends = {
+        "default": {
+            "BACKEND": "main.storages.S3Storage",
+            "OPTIONS": {
+                **s3_options,
+                "bucket_name": env.str("AWS_S3_MEDIA_BUCKET_NAME"),
+                "querystring_auth": True,  # presigned URLs
+                "querystring_expire": 60 * 60,  # seconds a presigned URL stays valid
+                "file_overwrite": False,  # a second upload with the same name gets a suffix
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "main.storages.S3Storage",
+            "OPTIONS": {
+                **s3_options,
+                "bucket_name": env.str("AWS_S3_STATIC_BUCKET_NAME"),
+                "querystring_auth": False,  # plain URLs
+                "custom_domain": env.str("AWS_S3_STATIC_CUSTOM_DOMAIN") or None,
+                "file_overwrite": True,  # collectstatic replaces files in place
+            },
+        },
+    }
+else:
+    storage_backends = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+STORAGES = storage_backends
+
+# Logging: one console handler. The render_extra_context filter adds the thread
+# name and the `extra=log_extra(...)` context to each line (main/logging.py).
+APP_LOG_LEVEL = env.str("APP_LOG_LEVEL")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "render_extra_context": {
+            "()": "django.utils.log.CallbackFilter",
+            "callback": log_render_extra_context,
+        },
+    },
+    "formatters": {
+        "simple": {
+            "format": "%(asctime)s %(_thread_name)s/%(levelname)s %(name)s: %(message)s%(_context)s",
+            "datefmt": "%Y-%m-%dT%H:%M:%S%z",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+            "filters": ["render_extra_context"],
+        },
+    },
+    "loggers": {
+        name: {"level": APP_LOG_LEVEL, "handlers": ["console"], "propagate": False}
+        for name in ("apps", "main", "celery", "django")
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": APP_LOG_LEVEL,
+    },
+}
+
+# Sentry: one init for web, worker and beat, which all load this module.
+SENTRY_ENABLED = init_sentry(
+    dsn=env.str("SENTRY_DSN"),
+    environment=APP_ENVIRONMENT,
+    release=env.str("APP_RELEASE"),
+    app_type=APP_TYPE,
+    traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE"),
+    monitor_beat_tasks=env.bool("SENTRY_MONITOR_CELERY_BEAT_TASKS"),
+    cron_monitor_configs=SENTRY_MONITOR_CONFIGS,
+)
+
+# Django classes that django-stubs types as generic (`admin.ModelAdmin[Note]` and others)
+# accept type arguments at runtime.
+django_stubs_ext.monkeypatch()

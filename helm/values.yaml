@@ -1,0 +1,116 @@
+# Production-like base. Every deployment layers these files on top, in this order,
+# then its deploy-repo values:
+#   tc-talos alpha: values/operators/dragonfly.yaml, values/traefik.yaml, values/alpha.yaml
+#   AWS EKS:        values/operators/dragonfly.yaml, values/traefik.yaml, values/aws.yaml
+# All keys sit under `app:`, the banjo-helm dependency alias in Chart.yaml.
+# Full key reference: banjo-helm chart/values.yaml at the version in Chart.yaml.
+app:
+  environment: PROD  # banjo-helm `environment` label; the app reads APP_ENVIRONMENT
+  # Short resource names. CronJob names must stay under 52 characters.
+  fullnameOverride: hawk
+
+  # banjo-action replaces both placeholders when it publishes the chart.
+  image:
+    name: SET-BY-CICD-IMAGE
+    tag: SET-BY-CICD-TAG
+    imagePullPolicy: IfNotPresent
+
+  api:
+    # gunicorn binds GUNICORN_BIND (default 0.0.0.0:8000).
+    containerPort: 8000
+    command: ["./scripts/prod/run_web.sh"]
+    # Chart defaults: liveness /healthz/live/, readiness and startup /healthz/ready/
+    # (banjo-utils HealthProbeMiddleware).
+    probes:
+      enabled: true
+    ingress:
+      enabled: true
+      className:
+      host:  # per deployment; APP_DOMAIN below is built from it
+
+  worker:
+    queueDefaults:
+      # banjo-helm appends each queue's celeryArgs. No wait_for_resources here: under ArgoCD
+      # the wait-for-resources hook (wave 10) runs before the workers (wave 30), and Celery
+      # retries the broker connection on startup.
+      commandPrefix: ["celery", "-A", "main", "worker", "-l", "INFO"]
+      # Celery drains running tasks on SIGTERM; set to the longest expected task run.
+      terminationGracePeriodSeconds: 120
+      extraEnv:
+        BANJO_CELERY_HEARTBEAT_FILE: /var/run/celery/worker_heartbeat
+      volumes:
+        celery-heartbeat: {emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+      volumeMounts:
+        celery-heartbeat: {mountPath: /var/run/celery}
+      probes:
+        enabled: true
+        liveness:
+          exec: {command: [banjo-celery-probe]}
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        startup:
+          exec: {command: [banjo-celery-probe]}
+          periodSeconds: 5
+          failureThreshold: 30
+    queues:
+      # NOTE: queue keys must be lowercase. No replicaCount: KEDA or the default (1) scales.
+      default:
+        enabled: true
+        celeryArgs: ["-Q", "default", "--concurrency", "2"]
+    addons:
+      beat:
+        enabled: true
+        command: ["celery", "-A", "main", "beat", "-l", "INFO"]
+        replicaCount: 1  # exactly one beat per deployment
+        strategy: {type: Recreate}
+        terminationGracePeriodSeconds: 30
+        extraEnv:
+          BANJO_CELERY_HEARTBEAT_FILE: /var/run/celery/beat_heartbeat
+        volumes:
+          celery-heartbeat: {emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        volumeMounts:
+          celery-heartbeat: {mountPath: /var/run/celery}
+        probes:
+          enabled: true
+          liveness:
+            # --max-age must exceed beat's longest tick (300 s).
+            exec: {command: [banjo-celery-probe, --max-age, "360"]}
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+  hooks:
+    jobs:
+      # db-migrate and collect-static keep the chart defaults (Sync hooks, wave 20).
+      wait-for-resources:
+        # One flag per backing service; same flags as scripts/prod/run_web.sh.
+        command: ["./manage.py", "wait_for_resources", "--db", "--cache", "--celery-broker", "--s3"]
+        # Fails the Job after two wait_for_resources timeouts (600 s each) plus pod
+        # start and retry delay, instead of up to seven runs (Kubernetes backoffLimit 6).
+        activeDeadlineSeconds: 1500
+
+  # Non-secret env: rendered into a ConfigMap (envFrom). String values are
+  # tpl-evaluated. values/operators/dragonfly.yaml adds CACHE_REDIS_URL and
+  # CELERY_REDIS_URL; deploy values add POSTGRES_*.
+  # Variable reference: the Configuration table of each component doc.
+  env:
+    APP_ENVIRONMENT: production
+    APP_DOMAIN: "https://{{ .Values.api.ingress.host }}"
+    APP_RELEASE: "{{ .Values.image.tag }}"
+    DJANGO_DEBUG: "false"
+    DJANGO_TIME_ZONE: UTC
+    APP_LOG_LEVEL: INFO
+    # Sentry
+    SENTRY_TRACES_SAMPLE_RATE: "0.1"
+    # Storage (S3): AWS S3 buckets, created per deployment. The collect-static
+    # hook uploads static files to AWS_S3_STATIC_BUCKET_NAME.
+    AWS_S3_ENABLED: "true"
+    AWS_S3_REGION_NAME: us-east-1
+    # AWS_S3_MEDIA_BUCKET_NAME, AWS_S3_STATIC_BUCKET_NAME: per deployment (required)
+
+  # Secret env: extraSecretsName names a Secret made outside this chart. It is set
+  # where that Secret is defined, not here. Where and keys per target:
+  # tc-talos alpha: deploy-repo values; DJANGO_SECRET_KEY and SENTRY_DSN. The deploy
+  #   values read the other keys from banjo-alpha-deps Secrets (extraEnvVars).
+  # AWS: values/aws.yaml; filled by the deploy repo's ExternalSecret.

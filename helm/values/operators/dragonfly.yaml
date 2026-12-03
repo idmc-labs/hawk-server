@@ -1,0 +1,37 @@
+# Dragonfly from the Dragonfly operator in the app namespace: the Django cache and
+# the Celery broker, on every target (tc-talos alpha, AWS EKS). Layer over
+# values.yaml.
+# Snapshot storage is per target: values/aws.yaml adds an S3 bucket
+# (spec.snapshot.dir). Without it (tc-talos alpha), snapshots stay in the pod and a
+# restart loses them.
+# Image pin: keep the Dragonfly version in step with docker-compose.yml.
+app:
+  env:
+    CACHE_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/0"
+    CELERY_REDIS_URL: "redis://dragonfly.{{ .Release.Namespace }}.svc.cluster.local:6379/1"
+
+  # Dict form: deploy values deep-merge into each manifest by key.
+  # Strings in these manifests are tpl-evaluated by banjo-helm.
+  extraManifests:
+    dragonfly:
+      apiVersion: dragonflydb.io/v1alpha1
+      kind: Dragonfly
+      metadata:
+        name: dragonfly  # Service name, used in CACHE_REDIS_URL and CELERY_REDIS_URL
+        labels:
+          app.kubernetes.io/name: dragonfly
+      spec:
+        image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+        replicas: 1
+        args: ["--dbfilename=mainSnapshot"]  # keeps one snapshot
+        # With one replica, the PodDisruptionBudget must not block a node drain.
+        pdb:
+          maxUnavailable: 1
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 512Mi
+        snapshot:
+          cron: "*/5 * * * *"

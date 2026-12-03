@@ -1,0 +1,620 @@
+---
+# Source: hawk-helm/charts/app/templates/api/service-account.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hawk
+automountServiceAccountToken: true
+
+---
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
+# Manifest: dragonfly-service-account
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dragonfly
+
+---
+# Source: hawk-helm/charts/app/templates/config/secret.yaml
+kind: Secret
+apiVersion: v1
+metadata:
+  name: hawk-secret
+  labels:
+    app: hawk
+    environment: PROD
+    release: release-name
+type: Opaque
+stringData:
+  # secrets
+
+---
+# Source: hawk-helm/charts/app/templates/config/configmap.yaml
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: hawk-env-name
+  labels:
+    app: hawk
+    environment: PROD
+    release: release-name
+data:
+  # Configs
+  APP_DOMAIN: "https://hawk.example.com"
+  APP_ENVIRONMENT: "production"
+  APP_LOG_LEVEL: "INFO"
+  APP_RELEASE: "SET-BY-CICD-TAG"
+  AWS_S3_ENABLED: "true"
+  AWS_S3_REGION_NAME: "eu-central-1"
+  CACHE_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/0"
+  CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
+  DJANGO_DEBUG: "false"
+  DJANGO_TIME_ZONE: "UTC"
+  POSTGRES_SSLMODE: "require"
+  SENTRY_TRACES_SAMPLE_RATE: "0.1"
+
+---
+# Source: hawk-helm/charts/app/templates/api/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: hawk-api
+  labels:
+    app: hawk
+    component: api
+    environment: PROD
+    release: release-name
+spec:
+  type: ClusterIP
+  selector:
+    app: hawk
+    component: api
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+
+---
+# Source: hawk-helm/charts/app/templates/api/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawk-api
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: hawk
+    component: api
+    environment: PROD
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: hawk
+      component: api
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: api
+    spec:
+      serviceAccountName: hawk
+      terminationGracePeriodSeconds: 38
+      containers:
+        - name: api
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - ./scripts/prod/run_web.sh
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          livenessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/live/
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 2
+          readinessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          startupProbe:
+            failureThreshold: 30
+            httpGet:
+              path: /healthz/ready/
+              port: http
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "web"
+            
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 8
+
+---
+# Source: hawk-helm/charts/app/templates/worker-addons/deployment.yaml
+# Addon: beat
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawk-worker-beat
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: hawk
+    component: worker-addon
+    addon: beat
+    environment: PROD
+    release: release-name
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: hawk
+      component: worker-addon
+      addon: beat
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: worker-addon
+        addon: beat
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      serviceAccountName: hawk
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: beat
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command:
+            - celery
+            - -A
+            - main
+            - beat
+            - -l
+            - INFO
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+              - --max-age
+              - "360"
+            failureThreshold: 3
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            limits:
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/beat_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: hawk-helm/charts/app/templates/worker/deployment.yaml
+# Queue: default
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawk-worker-default
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: hawk
+    component: worker
+    queue: default
+    environment: PROD
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: hawk
+      component: worker
+      queue: default
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: worker
+        queue: default
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      serviceAccountName: hawk
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          command:
+            - celery
+            - -A
+            - main
+            - worker
+            - -l
+            - INFO
+            - -Q
+            - default
+            - --concurrency
+            - "2"
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 6
+            periodSeconds: 20
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 30
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/worker_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
+---
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
+# Hook: collect-static
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hawk-collect-static
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: hawk
+    component: hook
+    hookName: collect-static
+    environment: PROD
+    release: release-name
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: hook
+        hookName: collect-static
+    spec:
+      restartPolicy: "Never"
+      serviceAccountName: hawk
+      containers:
+        - name: collect-static
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - collectstatic
+            - --noinput
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            
+
+
+---
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
+# Hook: db-migrate
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: hawk-db-migrate-
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "20"
+  labels:
+    app: hawk
+    component: hook
+    hookName: db-migrate
+    environment: PROD
+    release: release-name
+spec:
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: hook
+        hookName: db-migrate
+    spec:
+      restartPolicy: "Never"
+      serviceAccountName: hawk
+      containers:
+        - name: db-migrate
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - migrate
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            
+
+
+---
+# Source: hawk-helm/charts/app/templates/hooks/job.yaml
+# Hook: wait-for-resources
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hawk-wait-for-resources
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: "10"
+  labels:
+    app: hawk
+    component: hook
+    hookName: wait-for-resources
+    environment: PROD
+    release: release-name
+spec:
+  activeDeadlineSeconds: 1500
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+      labels:
+        app: hawk
+        component: hook
+        hookName: wait-for-resources
+    spec:
+      restartPolicy: "Never"
+      serviceAccountName: hawk
+      containers:
+        - name: wait-for-resources
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          command: 
+            - ./manage.py
+            - wait_for_resources
+            - --db
+            - --cache
+            - --celery-broker
+            - --s3
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "hook"
+            
+
+---
+# Source: hawk-helm/charts/app/templates/api/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hawk-api
+  labels:
+    app: hawk
+    component: api
+    environment: PROD
+    release: release-name
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+spec:
+  ingressClassName: "traefik"
+  rules:
+    - host: "hawk.example.com"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hawk-api
+                port:
+                  number: 80
+
+---
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
+# Manifest: dragonfly
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  labels:
+    app.kubernetes.io/name: dragonfly
+  name: dragonfly
+spec:
+  args:
+  - --dbfilename=mainSnapshot
+  - --proactor_threads=2
+  env:
+  - name: AWS_REGION
+    value: 'eu-central-1'
+  image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.1.0
+  pdb:
+    maxUnavailable: 1
+  replicas: 1
+  resources:
+    limits:
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  serviceAccountName: dragonfly
+  snapshot:
+    cron: '*/5 * * * *'
+    dir: s3://hawk-dragonfly-snapshots
+
+---
+# Source: hawk-helm/charts/app/templates/extraManifests.yaml
+# Manifest: extra-secrets
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: extra-secrets
+spec:
+  data:
+  - remoteRef:
+      key: /hawk/prod/DJANGO_SECRET_KEY
+    secretKey: DJANGO_SECRET_KEY
+  - remoteRef:
+      key: /hawk/prod/SENTRY_DSN
+    secretKey: SENTRY_DSN
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_HOST
+    secretKey: POSTGRES_HOST
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_PORT
+    secretKey: POSTGRES_PORT
+  - remoteRef:
+      key: /hawk/prod/POSTGRES_DB
+    secretKey: POSTGRES_DB
+  - remoteRef:
+      key: /hawk/prod/AWS_S3_MEDIA_BUCKET_NAME
+    secretKey: AWS_S3_MEDIA_BUCKET_NAME
+  - remoteRef:
+      key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME
+    secretKey: AWS_S3_STATIC_BUCKET_NAME
+  - remoteRef:
+      key: rds!db-00000000-0000-0000-0000-000000000000
+      property: username
+    secretKey: POSTGRES_USER
+    sourceRef:
+      storeRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+  - remoteRef:
+      key: rds!db-00000000-0000-0000-0000-000000000000
+      property: password
+    secretKey: POSTGRES_PASSWORD
+    sourceRef:
+      storeRef:
+        kind: ClusterSecretStore
+        name: aws-secrets-manager
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-parameter-store
+  target:
+    name: 'extra-secrets'

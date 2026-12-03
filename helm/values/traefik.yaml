@@ -1,0 +1,6 @@
+# Traefik ingress, on every target (tc-talos alpha, AWS EKS). Layer over values.yaml.
+# Traefik middlewares for the api ingress go here too.
+app:
+  api:
+    ingress:
+      className: traefik
