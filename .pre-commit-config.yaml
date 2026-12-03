@@ -65,12 +65,3 @@ repos:
     hooks:
       - id: uv-lock
         args: [--locked]
-
-  # Conventional Commits check for commit messages, run by hand (no hooks are
-  # installed). It runs at the commit-msg stage only, so `run --all-files` skips it:
-  #   msg=$(git rev-parse --git-path COMMIT_EDITMSG) && git log -1 --format=%B > "$msg"
-  #   uv run pre-commit run commitizen --hook-stage commit-msg --commit-msg-filename "$msg"
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.19.3
-    hooks:
-      - id: commitizen
