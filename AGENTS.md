@@ -89,4 +89,3 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 - PostGIS (GeoDjango): database engine `django.contrib.gis.db.backends.postgis`, GDAL, GEOS and PROJ runtime libraries in `Dockerfile`, and the `common.0001_postgis` extension migration (rule 8).
 - `docker-compose.yml` pins the PostgreSQL major and PostGIS minor (`postgis/postgis:18-3.6`) instead of an exact PostgreSQL version: the PostGIS image publishes no tag with the PostgreSQL minor version.
 - Helm targets: tc-talos alpha (`values/alpha.yaml`) and AWS EKS with RDS (`values/aws.yaml`). No tc-talos prod target (`values/operators/cnpg.yaml`): hawk does not deploy there, and its CloudNativePG PostgreSQL image has no PostGIS.
-- `helm-publish.yml` also publishes from `feat/blueprint-setup` until the setup PR merges, to test publishing before merge ([`CHECKLIST.md`](CHECKLIST.md)).

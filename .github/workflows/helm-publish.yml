@@ -9,8 +9,6 @@ on:
     branches:
       - develop
       - project/*
-      # Temporary: tests publishing before the first merge. Remove before merging.
-      - feat/blueprint-setup
     tags:
       - "v*.*.*"
 
