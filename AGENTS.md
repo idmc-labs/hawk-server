@@ -54,7 +54,7 @@ schema.graphql        committed GraphQL schema
     - `.pre-commit-config.yaml`: hook revs (the `uv-pre-commit` rev matches the uv version in `Dockerfile`; the ruff and pyright revs match their `dev` group pins in `pyproject.toml`).
     - `.gitmodules`: fugit branch (tag). After changing it, run `./fugit/scripts/sub-module-sync.sh` (named in the first line of `.gitmodules`) and commit `fugit`.
 12. Process scripts: `scripts/prod/` holds the entrypoints the image and Kubernetes run (`run_web.sh`: image `CMD`, helm `api.command`), `scripts/dev/` the ones only `docker-compose.yml` runs (`run_web.sh`, `run_worker.sh`, `run_beat.sh`), and `scripts/run_tests.sh` runs the tests in CI and locally. Kubernetes runs `celery -A main worker -l INFO` and `celery -A main beat -l INFO` from `helm/values.yaml`. Nothing outside compose runs a `scripts/dev/` script.
-13. No git hooks are installed. Run pre-commit by hand before committing (command below). CI runs pre-commit; its commit lint blocks only `fixup!`, `amend!` and `squash!` subjects, so check the Conventional Commits format by hand with the `commitizen` hook (command below).
+13. No git hooks are installed. Run pre-commit by hand before committing (command below). CI runs pre-commit, and its commit lint fails a pull request with a `fixup!`, `amend!` or `squash!` subject or a commit message that is not Conventional Commits (`cz check`).
 14. Record every deviation from these rules, and every skipped component, with its reason in this file.
 
 ## Commands
@@ -71,7 +71,7 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 | Regenerate `schema.graphql` | `docker compose run --rm web ./manage.py graphql_schema` |
 | Lint, format, type check (stage new files first: pre-commit skips untracked files) | `uv run pre-commit run --all-files` |
 | Run one linter on any path (same versions as the hooks) | `uv run ruff check`, `uv run ruff format --check`, `uv run pyright` |
-| Check the last commit message (Conventional Commits) | `msg=$(git rev-parse --git-path COMMIT_EDITMSG) && git log -1 --format=%B > "$msg" && uv run pre-commit run commitizen --hook-stage commit-msg --commit-msg-filename "$msg"` |
+| Check the branch's commit messages before pushing (Conventional Commits, as the CI commit lint does) | `uvx --from commitizen cz check --rev-range origin/develop..HEAD` |
 | Build helm dependencies (once, into the ignored `helm/charts/`) | `docker run --rm -v "$PWD":/src -w /src/helm -e HOME=/tmp --user "$(id -u):$(id -g)" alpine/helm:4.2.4 dependency build .` |
 | Helm snapshot check | `docker run --rm -v "$PWD":/src -w /src/helm -e HOME=/tmp --user "$(id -u):$(id -g)" --entrypoint ./update-snapshots.sh alpine/helm:4.2.4 --check-diff-only` |
 | Regenerate helm snapshots (after any `helm/` change) | the snapshot check command without `--check-diff-only` |
