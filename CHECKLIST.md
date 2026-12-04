@@ -4,7 +4,7 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 ## Code
 
-- [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` queue in `helm/values.yaml` are placeholders. Set the grace period from hawk's longest job and the concurrency from its CPU and memory use, then regenerate the helm snapshots.
+- [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` and `jobs` queues in `helm/values.yaml` are placeholders. On SIGTERM a `jobs` worker finishes the batch it is running, so its grace period must cover the slowest job's `batch_size` entities. Set the concurrency from CPU and memory use and from the jobs' `concurrency` (a `jobs` worker slot beyond the sum of the jobs' concurrency stays idle), then regenerate the helm snapshots.
 - [x] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry in `main/settings.py`, its query and mutation imports in `main/graphql/schema.py`, and the `notes-count` job in `main/cronjobs.py`. Then regenerate `schema.graphql` and the helm snapshots if they change, and run the tests.
 - [x] Setup PR only: remove the temporary `feat/blueprint-setup` trigger from `.github/workflows/helm-publish.yml` before merging. The triggers are `develop`, `project/*`, `v*.*.*` tags and `workflow_dispatch`; later changes are tested with `gh workflow run helm-publish.yml --ref` and the branch name.
 - [x] Switch banjo-utils (`pyproject.toml` rev) and banjo-action (workflow refs) back to release tags once their releases are out.

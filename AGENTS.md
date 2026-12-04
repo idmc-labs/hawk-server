@@ -10,7 +10,7 @@ blueprint: django-v0.1.0-dev1
 - PostgreSQL with PostGIS (GeoDjango); Dragonfly (Redis protocol) for the cache and the Celery broker.
 - REST API for machine clients (Helix) with django-ninja under `/api/v1/`, bearer token per `ApiClient`.
 - GraphQL API for the UI with strawberry-graphql-django. Both are served by gunicorn with uvicorn workers.
-- Celery on two queues, each with its own workers: `jobs` (queue drains, which run the data-team jobs) and `default` (periodic tasks). Beat sends the periodic tasks.
+- Celery on two queues, each with its own workers: `jobs` (queue drains, which run the data-team jobs) and `default` (periodic tasks). Beat sends the periodic tasks. To pause processing, scale the `jobs` worker Deployment to 0 (`docker compose stop worker-jobs` locally): pushes are still accepted and queued, and a worker that stops finishes its batch and leaves the rest queued.
 - S3 storage through django-storages: `media` bucket private (presigned URLs), `static` bucket public read. SeaweedFS stands in for S3 locally.
 - Sentry for errors (an empty `SENTRY_DSN` skips it).
 - Helm chart `hawk-helm` built on `banjo-helm`, published with the image to `ghcr.io/idmc-labs` by `toggle-corp/banjo-action`.

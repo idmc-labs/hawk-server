@@ -58,6 +58,10 @@ app:
       default:
         enabled: true
         celeryArgs: ["-Q", "default", "--concurrency", "2"]
+      # Queue drains (apps.runs.tasks.drain_queue): runs the jobs. Scale to 0 to pause processing.
+      jobs:
+        enabled: true
+        celeryArgs: ["-Q", "jobs", "--concurrency", "2"]
     addons:
       beat:
         enabled: true

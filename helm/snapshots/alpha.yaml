@@ -457,6 +457,142 @@ spec:
             - mountPath: /var/run/celery
               name: celery-heartbeat
 
+
+---
+# Source: hawk-helm/charts/app/templates/worker/deployment.yaml
+# Queue: jobs
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawk-worker-jobs
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: hawk
+    component: worker
+    queue: jobs
+    environment: ALPHA-1
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: hawk
+      component: worker
+      queue: jobs
+  template:
+    metadata:
+      annotations:
+        checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
+        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+      labels:
+        app: hawk
+        component: worker
+        queue: jobs
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          command:
+            - celery
+            - -A
+            - main
+            - worker
+            - -l
+            - INFO
+            - -Q
+            - jobs
+            - --concurrency
+            - "2"
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 6
+            periodSeconds: 20
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 30
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            - name: AWS_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_ID
+                  name: minio-s3-credential
+            - name: AWS_S3_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ENDPOINT_URL
+                  name: minio-s3-credential
+            - name: AWS_S3_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  key: S3_REGION
+                  name: minio-s3-credential
+            - name: AWS_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_ACCESS_KEY
+                  name: minio-s3-credential
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_DB
+                  name: tcpg-pg-credential
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_HOST
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD
+                  name: tcpg-pg-credential
+            - name: POSTGRES_PORT
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PORT
+                  name: tcpg-pg-credential
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_USER
+                  name: tcpg-pg-credential
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/worker_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
 ---
 # Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: collect-static
