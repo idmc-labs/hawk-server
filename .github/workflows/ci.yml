@@ -1,6 +1,6 @@
 # Pull request checks through banjo-action: commit lint, pre-commit, image build,
-# migration check, GraphQL schema check, tests, helm lint and snapshot check.
-# Nothing is pushed. Keep the inputs in sync with helm-publish.yml.
+# migration check, GraphQL schema check, tests, OpenAPI schema check, helm lint and
+# snapshot check. Nothing is pushed. Keep the inputs in sync with helm-publish.yml.
 name: CI
 
 on:
@@ -24,6 +24,11 @@ jobs:
       docker__migration_dummy_test: main.tests.test_fake.FakeTest
       docker__run_graphql_check: true
       docker__compose_test_cmd: ./scripts/run_tests.sh
+      # banjo-action's OpenAPI check runs drf-spectacular; this step checks openapi.json the same way.
+      docker__post_test__extra_step_01: "Validate latest OpenAPI schema"
+      docker__post_test__extra_step_01_command: >-
+        docker compose run --rm web ./manage.py openapi_schema --out /ci-share/openapi-latest.json
+        && diff openapi.json ./ci-share/openapi-latest.json
       # Job: Helm. Pin exact: a helm patch release changes snapshot whitespace, so
       # bump helm__version together with regenerated snapshots.
       helm__chart_directory: ./helm

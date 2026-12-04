@@ -90,14 +90,7 @@ class CronJob(typing.NamedTuple):
 
 # Keys are beat entry names and Sentry Crons monitor slugs: lowercase letters,
 # digits, `-` and `_`. Renaming a key creates a new monitor in Sentry.
-SCHEDULES: dict[str, CronJob] = {
-    "notes-count": CronJob(
-        task="apps.notes.tasks.count_notes",
-        schedule=TimeConstants.EVERY_MINUTE,
-        options=CronJobOption(expire_seconds=TimeConstants.SECONDS_IN_A_MINUTE),
-        sentry_config=CronJobSentryConfig(checkin_margin=2, max_runtime=2, failure_issue_threshold=5),
-    ),
-}
+SCHEDULES: dict[str, CronJob] = {}
 
 BEAT_SCHEDULES: dict[str, dict[str, typing.Any]] = {name: job.beat_entry() for name, job in SCHEDULES.items()}
 

@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]==3.3.9",
     "redis==8.1.0",
     "strawberry-graphql-django==0.96.3",
+    "django-ninja==1.8.0",
     "gunicorn==27.0.1",
     "uvicorn==0.54.0",
     "uvicorn-worker==0.4.0",

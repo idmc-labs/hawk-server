@@ -1,0 +1,13 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hawk API",
+    "version": "1",
+    "description": "Machine API of the Hawk processing service. Bearer token of an ApiClient."
+  },
+  "paths": {},
+  "components": {
+    "schemas": {}
+  },
+  "servers": []
+}

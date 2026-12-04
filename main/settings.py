@@ -81,11 +81,12 @@ INSTALLED_APPS = [
     "django.contrib.gis",
     # External
     "strawberry_django",
+    "ninja",
     "banjo_utils",
     # Internal
     "apps.common",
     "apps.users",
-    "apps.notes",
+    "apps.api_clients",
 ]
 
 MIDDLEWARE = [
@@ -269,6 +270,6 @@ SENTRY_ENABLED = init_sentry(
     cron_monitor_configs=SENTRY_MONITOR_CONFIGS,
 )
 
-# Django classes that django-stubs types as generic (`admin.ModelAdmin[Note]` and others)
+# Django classes that django-stubs types as generic (`admin.ModelAdmin[ApiClient]` and others)
 # accept type arguments at runtime.
 django_stubs_ext.monkeypatch()
