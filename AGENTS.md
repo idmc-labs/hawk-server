@@ -27,7 +27,7 @@ apps/users/           custom User (email login), session auth mutations, UserMeT
 apps/common/          graphql_schema, openapi_schema and run_celery_dev management commands, PostGIS extension migration
 apps/api_clients/     ApiClient (REST API bearer tokens), ninja auth, admin, create_api_client command
 apps/jobs/            job registry (one module per job: pydantic input, preconditions and output models), JOB_VERSIONS, mocks/ (stand-ins for the data-team package), GET /api/v1/jobs/
-apps/runs/            Run, RunEntity (Postgres queue of record), EntityRequestCount; push routes POST /api/v1/push/<job>/ generated from the job registry; drain (claim, run, fence check, reaper), job result cache, advisory lock connection, write-back to Helix (background flush, priority write)
+apps/runs/            Run, RunEntity (Postgres queue of record), EntityRequestCount; push routes POST /api/v1/push/<job>/ generated from the job registry; drain (claim, run, fence check, reaper), job result cache, advisory lock connection, write-back to Helix (background flush, priority write), staff pages `/runs/` and `/status/` (Django templates, admin login), purge_runs command
 apps/helix/           HelixWriter (Helix bulk edits): fake (in memory, the default) and pyhelix (GraphQL over httpx), chosen by HAWK_HELIX_WRITER
 scripts/              prod/run_web.sh (image, helm), dev/run_{web,worker,beat}.sh (compose only), run_tests.sh (CI and local)
 helm/                 chart: values.yaml, values/operators/dragonfly.yaml and values/traefik.yaml (every target), one overlay per target (values/alpha.yaml tc-talos alpha, values/aws.yaml AWS), tests/, snapshots/, update-snapshots.sh
@@ -76,6 +76,7 @@ Run from the repo root. After cloning, run `git submodule update --init` (fugit)
 | Regenerate `schema.graphql` | `docker compose run --rm web ./manage.py graphql_schema` |
 | Regenerate `openapi.json` | `docker compose run --rm web ./manage.py openapi_schema` |
 | Create an API client (Helix); prints a generated token once, or reads it from `--token-env VAR` | `docker compose run --rm web ./manage.py create_api_client --name helix` |
+| Delete finished runs (all entities sent, failed or superseded) older than N days; request counts and the result cache stay | `docker compose run --rm web ./manage.py purge_runs --older-than-days 90 --dry-run` (without `--dry-run` to delete) |
 | Lint, format, type check (stage new files first: pre-commit skips untracked files) | `uv run pre-commit run --all-files` |
 | Run one linter on any path (same versions as the hooks) | `uv run ruff check`, `uv run ruff format --check`, `uv run pyright` |
 | Check the branch's commit messages before pushing (Conventional Commits, as the CI commit lint does) | `uvx --from commitizen cz check --rev-range origin/develop..HEAD` |

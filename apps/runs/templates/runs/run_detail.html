@@ -1,0 +1,48 @@
+{% extends "runs/base.html" %}
+{% block title %}Run {{ run.public_id|truncatechars:9 }}{% endblock %}
+{% block content %}
+<h1>Run {{ run.public_id }}</h1>
+<dl>
+  <dt>Job</dt><dd>{{ run.job }}</dd>
+  <dt>Queue</dt><dd>{{ run.get_queue_display }}</dd>
+  <dt>Created</dt><dd>{{ run.created_at|date:"Y-m-d H:i:s T" }}</dd>
+  <dt>API client</dt><dd>{{ run.api_client.name }}</dd>
+  <dt>Accepted</dt><dd>{{ run.accepted }}</dd>
+  <dt>Entities</dt>
+  <dd>{% for name, count in counts %}{% if count %}<span class="{{ name }}">{{ count }} {{ name }}</span>{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</dd>
+</dl>
+
+<nav class="filters" aria-label="Filter by status">
+  <a href="?"{% if not status %} aria-current="true"{% endif %}>All</a>
+  {% for name, count in counts %}<a href="?status={{ name }}"{% if status == name %} aria-current="true"{% endif %}>{{ name }} ({{ count }})</a>{% endfor %}
+</nav>
+
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Entity</th><th>Status</th><th class="num">Requests</th><th class="num">Bulk import</th><th class="num">Version</th>
+        <th>Cache hit</th><th class="num">Attempts</th><th>Failure reason</th><th>Superseded by</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entity in page %}
+      <tr id="entity-{{ entity.pk }}">
+        <td>{{ entity.get_entity_type_display }} {{ entity.entity_id }}</td>
+        <td class="{{ entity.status }}">{{ entity.status }}</td>
+        <td class="num" title="Requests">{{ entity.request_count|default_if_none:0 }}</td>
+        <td class="num">{{ entity.bulk_import_id|default_if_none:"" }}</td>
+        <td class="num">{{ entity.job_version|default_if_none:"" }}</td>
+        <td>{{ entity.cache_hit|yesno:"yes," }}</td>
+        <td class="num">{{ entity.attempts }}</td>
+        <td class="wrap">{{ entity.failure_reason }}</td>
+        <td>{% if entity.superseded_by %}<a href="{% url 'runs:run-detail' entity.superseded_by.run.public_id %}#entity-{{ entity.superseded_by_id }}">{{ entity.superseded_by.run.public_id|truncatechars:9 }}</a>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="muted">No entities{% if status %} with status {{ status }}{% endif %}.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "runs/pager.html" %}
+{% endblock %}
