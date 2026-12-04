@@ -36,6 +36,8 @@ data:
   CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
   DJANGO_DEBUG: "false"
   DJANGO_TIME_ZONE: "UTC"
+  HAWK_MOCK_DELAY_SECONDS: "0"
+  HAWK_MOCK_FAILURE_RATE: "0"
   SENTRY_MONITOR_CELERY_BEAT_TASKS: "false"
   SENTRY_TRACES_SAMPLE_RATE: "1.0"
 
@@ -84,7 +86,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: api
@@ -217,7 +219,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: worker-addon
@@ -344,7 +346,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: worker
@@ -474,7 +476,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: hook
@@ -576,7 +578,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: hook
@@ -677,7 +679,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: 42c5a956240ab89ba2a95a7e3368026678a4a6cc3499bf57c206cbb1c0cbfca8
+        checksum/configmap: de7d365407445ab2e928b9e3e5173b901163ff6867cd453582533c0ddee97e64
       labels:
         app: hawk
         component: hook

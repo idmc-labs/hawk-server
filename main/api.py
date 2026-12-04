@@ -7,6 +7,7 @@ from django.conf import settings
 from ninja import NinjaAPI
 
 from apps.api_clients.auth import ApiTokenAuth
+from apps.jobs.api import router as jobs_router
 
 api = NinjaAPI(
     title="Hawk API",
@@ -16,3 +17,5 @@ api = NinjaAPI(
     urls_namespace="api-v1",
     docs_url="/docs/" if settings.DEBUG else None,
 )
+
+api.add_router("/jobs/", jobs_router)

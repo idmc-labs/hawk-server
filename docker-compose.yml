@@ -43,6 +43,9 @@ x-server: &server
     AWS_S3_SECRET_ACCESS_KEY: ${AWS_S3_SECRET_ACCESS_KEY-devsecretkey}
     AWS_S3_MEDIA_BUCKET_NAME: ${AWS_S3_MEDIA_BUCKET_NAME:-media}
     AWS_S3_STATIC_BUCKET_NAME: ${AWS_S3_STATIC_BUCKET_NAME:-static}
+    # Jobs: mocked data-team jobs
+    HAWK_MOCK_DELAY_SECONDS: ${HAWK_MOCK_DELAY_SECONDS:-0}
+    HAWK_MOCK_FAILURE_RATE: ${HAWK_MOCK_FAILURE_RATE:-0}
     # Sentry: an empty DSN skips init
     SENTRY_DSN: ${SENTRY_DSN-}
     # gunicorn: reload on code change in local dev

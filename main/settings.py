@@ -53,6 +53,9 @@ env = environ.Env(
     AWS_S3_MEDIA_BUCKET_NAME=(str, ""),  # Private; required when AWS_S3_ENABLED
     AWS_S3_STATIC_BUCKET_NAME=(str, ""),  # Public read; required when AWS_S3_ENABLED
     AWS_S3_STATIC_CUSTOM_DOMAIN=(str, ""),  # e.g. a CloudFront host; empty: URLs on the S3 endpoint
+    # Jobs (mocked data-team jobs, apps/jobs/mocks/)
+    HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity
+    HAWK_MOCK_FAILURE_RATE=(float, 0.0),  # 0.0 to 1.0; share of entities that fail, chosen by entity id
 )
 
 DEBUG = env.bool("DJANGO_DEBUG")
@@ -87,6 +90,7 @@ INSTALLED_APPS = [
     "apps.common",
     "apps.users",
     "apps.api_clients",
+    "apps.jobs",
 ]
 
 MIDDLEWARE = [
@@ -258,6 +262,12 @@ LOGGING = {
         "level": APP_LOG_LEVEL,
     },
 }
+
+# Jobs
+HAWK_MOCK_DELAY_SECONDS = env.float("HAWK_MOCK_DELAY_SECONDS")
+HAWK_MOCK_FAILURE_RATE = env.float("HAWK_MOCK_FAILURE_RATE")
+if not 0 <= HAWK_MOCK_FAILURE_RATE <= 1:
+    raise ImproperlyConfigured("HAWK_MOCK_FAILURE_RATE must be between 0 and 1")
 
 # Sentry: one init for web, worker and beat, which all load this module.
 SENTRY_ENABLED = init_sentry(

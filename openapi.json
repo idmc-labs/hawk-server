@@ -5,9 +5,62 @@
     "version": "1",
     "description": "Machine API of the Hawk processing service. Bearer token of an ApiClient."
   },
-  "paths": {},
+  "paths": {
+    "/api/v1/jobs/": {
+      "get": {
+        "operationId": "list_jobs",
+        "summary": "Job versions by trigger action",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JobVersion"
+                  },
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Output version of each job, keyed by its Helix trigger action.",
+        "tags": [
+          "jobs"
+        ],
+        "security": [
+          {
+            "ApiTokenAuth": []
+          }
+        ]
+      }
+    }
+  },
   "components": {
-    "schemas": {}
+    "schemas": {
+      "JobVersion": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "JobVersion",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiTokenAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
   },
   "servers": []
 }

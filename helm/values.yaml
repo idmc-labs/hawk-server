@@ -103,6 +103,9 @@ app:
     APP_LOG_LEVEL: INFO
     # Sentry
     SENTRY_TRACES_SAMPLE_RATE: "0.1"
+    # Jobs: mocked data-team jobs
+    HAWK_MOCK_DELAY_SECONDS: "0"
+    HAWK_MOCK_FAILURE_RATE: "0"
     # Storage (S3): AWS S3 buckets, created per deployment. The collect-static
     # hook uploads static files to AWS_S3_STATIC_BUCKET_NAME.
     AWS_S3_ENABLED: "true"

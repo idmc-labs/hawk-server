@@ -11,6 +11,8 @@ dependencies = [
     "redis==8.1.0",
     "strawberry-graphql-django==0.96.3",
     "django-ninja==1.8.0",
+    "pydantic==2.14.4",
+    "packaging==26.3",
     "gunicorn==27.0.1",
     "uvicorn==0.54.0",
     "uvicorn-worker==0.4.0",
@@ -146,7 +148,12 @@ ignore = [
 ]
 
 [tool.ruff.lint.flake8-type-checking]
-# strawberry reads these annotations at runtime, so their imports stay at module level.
+# strawberry and pydantic read these annotations at runtime, so their imports stay at module level.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "ninja.Schema",
+    "apps.jobs.base.JobModel",
+]
 runtime-evaluated-decorators = [
     "strawberry.type",
     "strawberry.input",
