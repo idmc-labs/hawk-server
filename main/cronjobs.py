@@ -6,6 +6,7 @@ settings.py imports this module, so it imports no Django models or apps.
 import typing
 
 from celery.schedules import crontab
+from celery.schedules import schedule as interval
 from kombu import Queue
 
 
@@ -17,6 +18,7 @@ class TimeConstants:
     SECONDS_IN_A_DAY = 24 * 60 * 60
     SECONDS_IN_A_WEEK = 7 * 24 * 60 * 60
 
+    EVERY_30_SECONDS = interval(run_every=30)
     EVERY_MINUTE = crontab(minute="*")
     EVERY_2_MINUTES = crontab(minute="*/2")
     EVERY_HOUR = crontab(minute="0")
@@ -28,8 +30,10 @@ class CeleryQueue:
     """Celery queues. Names are lowercase: the helm chart puts them in Kubernetes resource names."""
 
     default = Queue("default")
+    jobs = Queue("jobs")
+    """Queue drains only (apps.runs.tasks.drain_queue): long job runs, on their own workers."""
 
-    ALL = (default,)
+    ALL = (default, jobs)
 
 
 class CronJobOption(typing.TypedDict, total=False):
@@ -66,7 +70,8 @@ class CronJob(typing.NamedTuple):
     task: str
     """Dotted name of a registered task."""
 
-    schedule: crontab
+    schedule: crontab | interval
+    """An interval below a minute gets no Sentry Crons check-ins."""
 
     options: CronJobOption
 
@@ -90,7 +95,26 @@ class CronJob(typing.NamedTuple):
 
 # Keys are beat entry names and Sentry Crons monitor slugs: lowercase letters,
 # digits, `-` and `_`. Renaming a key creates a new monitor in Sentry.
-SCHEDULES: dict[str, CronJob] = {}
+SCHEDULES: dict[str, CronJob] = {
+    # Backstop for lost nudges: pushes enqueue a drain on commit.
+    "drain-queue": CronJob(
+        task="apps.runs.tasks.drain_queue",
+        schedule=TimeConstants.EVERY_30_SECONDS,
+        options=CronJobOption(expire_seconds=30),
+        queue=CeleryQueue.jobs,
+    ),
+    "reap-stale-claims": CronJob(
+        task="apps.runs.tasks.reap_stale_claims",
+        schedule=TimeConstants.EVERY_MINUTE,
+        options=CronJobOption(expire_seconds=TimeConstants.SECONDS_IN_A_MINUTE),
+        sentry_config=CronJobSentryConfig(checkin_margin=2, max_runtime=2, failure_issue_threshold=5),
+    ),
+    "purge-expired-cache": CronJob(
+        task="apps.runs.tasks.purge_expired_cache",
+        schedule=TimeConstants.EVERY_DAY,
+        options=CronJobOption(expire_seconds=TimeConstants.SECONDS_IN_AN_HOUR),
+    ),
+}
 
 BEAT_SCHEDULES: dict[str, dict[str, typing.Any]] = {name: job.beat_entry() for name, job in SCHEDULES.items()}
 

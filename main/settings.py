@@ -56,6 +56,7 @@ env = environ.Env(
     # Runs
     HAWK_PUBLIC_URL=(str, ""),  # Base of the run page URLs sent to Helix; empty: APP_DOMAIN
     HAWK_BACKGROUND_QUEUE_LIMIT=(int, 5000),  # Most queued background entities; a push beyond it gets 429
+    HAWK_CACHE_TTL_DAYS=(int, 30),  # Days a job result stays in the result cache
     # Jobs (mocked data-team jobs, apps/jobs/mocks/)
     HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity
     HAWK_MOCK_FAILURE_RATE=(float, 0.0),  # 0.0 to 1.0; share of entities that fail, chosen by entity id
@@ -158,6 +159,7 @@ CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TIMEZONE = env.str("DJANGO_TIME_ZONE")
 CELERY_TASK_DEFAULT_QUEUE = CeleryQueue.default.name
+CELERY_TASK_ROUTES = {"apps.runs.tasks.drain_queue": {"queue": CeleryQueue.jobs.name}}
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_SOFT_TIME_LIMIT = 30 * 60
@@ -270,6 +272,7 @@ LOGGING = {
 # Runs
 HAWK_PUBLIC_URL = (env.str("HAWK_PUBLIC_URL") or env.str("APP_DOMAIN")).rstrip("/")
 HAWK_BACKGROUND_QUEUE_LIMIT = env.int("HAWK_BACKGROUND_QUEUE_LIMIT")
+HAWK_CACHE_TTL_DAYS = env.int("HAWK_CACHE_TTL_DAYS")
 
 # Jobs
 HAWK_MOCK_DELAY_SECONDS = env.float("HAWK_MOCK_DELAY_SECONDS")
