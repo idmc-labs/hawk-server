@@ -172,7 +172,7 @@ class StatusPageTest(PagesTestCase):
         set_status(run, 1, RunEntity.Status.READY, ready_at=timezone.now() - dt.timedelta(hours=3))
         flushed_at = timezone.now() - dt.timedelta(minutes=2)
         with mock.patch("django.utils.timezone.now", return_value=flushed_at):
-            writeback.flush_background()
+            writeback.flush()
 
         response = self.client.get("/status/")
 

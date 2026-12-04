@@ -59,6 +59,7 @@ class RunEntity(models.Model):
     bulk_import_id = models.IntegerField(null=True, blank=True, help_text="Helix HulkBulkImport id of the write-back")
     superseded_by = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     attempts = models.PositiveIntegerField(default=0, help_text="Times a worker claimed the entity")
+    write_attempts = models.PositiveIntegerField(default=0, help_text="Helix write errors of a priority write-back")
     claim_id = models.UUIDField(null=True, blank=True, help_text="Batch of the claim while processing")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

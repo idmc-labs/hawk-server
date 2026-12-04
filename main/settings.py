@@ -65,7 +65,10 @@ env = environ.Env(
     HELIX_PASSWORD=(str, ""),  # Secret; required for pyhelix
     HAWK_WRITEBACK_INTERVAL_MINUTES=(int, 5),  # Minutes between background flushes
     HAWK_WRITEBACK_MAX_ENTITIES=(int, 2000),  # Most entities in one Helix bulk edit
-    HAWK_WRITEBACK_MAX_ATTEMPTS=(int, 5),  # Tries of a priority write before its entities fail
+    HAWK_WRITEBACK_MAX_ATTEMPTS=(
+        int,
+        5,
+    ),  # Write errors before a priority entity fails; tries of one priority write task
     HAWK_READY_MAX_AGE_HOURS=(int, 24),  # Hours an entity may wait for its write-back before it fails
     # Jobs (mocked data-team jobs, apps/jobs/mocks/)
     HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity

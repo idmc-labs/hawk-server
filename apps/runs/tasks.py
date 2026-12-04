@@ -55,8 +55,8 @@ def purge_expired_cache() -> int:
 
 @shared_task
 def flush_writebacks() -> None:
-    """Write ready background entities to Helix. Beat runs it every HAWK_WRITEBACK_INTERVAL_MINUTES."""
-    writeback.flush_background()
+    """Write ready entities to Helix, priority first. Beat runs it every HAWK_WRITEBACK_INTERVAL_MINUTES."""
+    writeback.flush()
 
 
 PRIORITY_RETRY_BASE_SECONDS = 30
@@ -67,16 +67,16 @@ PRIORITY_RETRY_BASE_SECONDS = 30
 def write_priority(self: Task[..., None], run_entity_ids: list[int]) -> None:
     """Write ready priority entities to Helix (apps.runs.writeback.on_priority_ready enqueues it).
 
-    A held write lock, a busy Helix or a write error retries with exponential backoff; after
-    HAWK_WRITEBACK_MAX_ATTEMPTS tries the entities still `ready` fail.
+    A held write lock, a busy Helix or a write error retries with exponential backoff. After
+    HAWK_WRITEBACK_MAX_ATTEMPTS tries the task stops and leaves the entities still `ready` to the
+    next flush. Only write errors count against the entities (apps.runs.writeback).
     """
     try:
         writeback.write_priority(run_entity_ids)
     except (writeback.WriteLockHeldError, HelixWriteError) as exc:
         attempt = self.request.retries + 1
-        reason = str(exc) or "another write-back holds the lock"
         if attempt >= settings.HAWK_WRITEBACK_MAX_ATTEMPTS:
-            failed = writeback.fail_priority(run_entity_ids, f"Write-back failed after {attempt} attempts: {reason}")
-            logger.error("Priority write-back of %s entities failed after %s attempts: %s", failed, attempt, reason)
+            reason = str(exc) or "another write-back holds the lock"
+            logger.info("Priority write-back left to the next flush after %s tries: %s", attempt, reason)
             return
         raise self.retry(countdown=PRIORITY_RETRY_BASE_SECONDS * 2**self.request.retries) from exc
