@@ -29,6 +29,7 @@ apps/api_clients/     ApiClient (REST API bearer tokens), ninja auth, admin, cre
 apps/jobs/            job registry (one module per job: pydantic input, preconditions and output models), JOB_VERSIONS, mocks/ (stand-ins for the data-team package), GET /api/v1/jobs/
 apps/runs/            Run, RunEntity (Postgres queue of record), EntityRequestCount; push routes POST /api/v1/push/<job>/ generated from the job registry; drain (claim, run, fence check, reaper), job result cache, advisory lock connection, write-back to Helix (background flush, priority write), staff pages `/runs/` and `/status/` (Django templates, admin login), purge_runs command
 apps/helix/           HelixWriter (Helix bulk edits): fake (in memory, the default) and pyhelix (GraphQL over httpx), chosen by HAWK_HELIX_WRITER
+docs/                 helix-contract.md: push API, write-back and Helix requirements, for Helix developers
 scripts/              prod/run_web.sh (image, helm), dev/run_{web,worker,beat}.sh (compose only), run_tests.sh (CI and local)
 helm/                 chart: values.yaml, values/operators/dragonfly.yaml and values/traefik.yaml (every target), one overlay per target (values/alpha.yaml tc-talos alpha, values/aws.yaml AWS), tests/, snapshots/, update-snapshots.sh
 fugit/                git submodule; helm/update-snapshots.sh calls its snapshot script
