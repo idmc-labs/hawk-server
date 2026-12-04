@@ -18,3 +18,10 @@ def test_mock_failure_rate_must_be_a_fraction() -> None:
     assert settings_from_env(HAWK_MOCK_FAILURE_RATE="0.25")["HAWK_MOCK_FAILURE_RATE"] == 0.25
     with pytest.raises(ImproperlyConfigured, match="HAWK_MOCK_FAILURE_RATE"):
         settings_from_env(HAWK_MOCK_FAILURE_RATE="1.5")
+
+
+def test_public_url_defaults_to_app_domain() -> None:
+    assert settings_from_env(HAWK_PUBLIC_URL="", APP_DOMAIN="https://api.example.org/")["HAWK_PUBLIC_URL"] == (
+        "https://api.example.org"
+    )
+    assert settings_from_env(HAWK_PUBLIC_URL="https://hawk.example.org/")["HAWK_PUBLIC_URL"] == "https://hawk.example.org"

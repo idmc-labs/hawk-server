@@ -103,6 +103,9 @@ app:
     APP_LOG_LEVEL: INFO
     # Sentry
     SENTRY_TRACES_SAMPLE_RATE: "0.1"
+    # Runs
+    HAWK_PUBLIC_URL: "https://{{ .Values.api.ingress.host }}"
+    HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
     # Jobs: mocked data-team jobs
     HAWK_MOCK_DELAY_SECONDS: "0"
     HAWK_MOCK_FAILURE_RATE: "0"

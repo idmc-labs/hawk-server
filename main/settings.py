@@ -53,6 +53,9 @@ env = environ.Env(
     AWS_S3_MEDIA_BUCKET_NAME=(str, ""),  # Private; required when AWS_S3_ENABLED
     AWS_S3_STATIC_BUCKET_NAME=(str, ""),  # Public read; required when AWS_S3_ENABLED
     AWS_S3_STATIC_CUSTOM_DOMAIN=(str, ""),  # e.g. a CloudFront host; empty: URLs on the S3 endpoint
+    # Runs
+    HAWK_PUBLIC_URL=(str, ""),  # Base of the run page URLs sent to Helix; empty: APP_DOMAIN
+    HAWK_BACKGROUND_QUEUE_LIMIT=(int, 5000),  # Most queued background entities; a push beyond it gets 429
     # Jobs (mocked data-team jobs, apps/jobs/mocks/)
     HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity
     HAWK_MOCK_FAILURE_RATE=(float, 0.0),  # 0.0 to 1.0; share of entities that fail, chosen by entity id
@@ -91,6 +94,7 @@ INSTALLED_APPS = [
     "apps.users",
     "apps.api_clients",
     "apps.jobs",
+    "apps.runs",
 ]
 
 MIDDLEWARE = [
@@ -262,6 +266,10 @@ LOGGING = {
         "level": APP_LOG_LEVEL,
     },
 }
+
+# Runs
+HAWK_PUBLIC_URL = (env.str("HAWK_PUBLIC_URL") or env.str("APP_DOMAIN")).rstrip("/")
+HAWK_BACKGROUND_QUEUE_LIMIT = env.int("HAWK_BACKGROUND_QUEUE_LIMIT")
 
 # Jobs
 HAWK_MOCK_DELAY_SECONDS = env.float("HAWK_MOCK_DELAY_SECONDS")

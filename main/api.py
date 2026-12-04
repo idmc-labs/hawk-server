@@ -8,6 +8,7 @@ from ninja import NinjaAPI
 
 from apps.api_clients.auth import ApiTokenAuth
 from apps.jobs.api import router as jobs_router
+from apps.runs.api import router as push_router
 
 api = NinjaAPI(
     title="Hawk API",
@@ -19,3 +20,4 @@ api = NinjaAPI(
 )
 
 api.add_router("/jobs/", jobs_router)
+api.add_router("/push/", push_router)

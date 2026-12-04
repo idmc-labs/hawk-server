@@ -5,7 +5,7 @@ import re
 import typing
 
 from django.db import models
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -39,9 +39,30 @@ class JobQueue(models.TextChoices):
 
 
 class JobModel(BaseModel):
-    """Base of every job input, preconditions and output model. Unknown fields are rejected."""
+    """Base of every job input, preconditions and output model.
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    Rejects unknown fields and the values a Postgres `jsonb` column cannot store: infinite and NaN
+    floats, and strings containing NUL.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _no_nul(cls, value: typing.Any) -> typing.Any:
+        if _has_nul(value):
+            raise ValueError("Strings must not contain NUL (\\u0000)")
+        return value
+
+
+def _has_nul(value: typing.Any) -> bool:
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, dict):
+        return any(_has_nul(key) or _has_nul(item) for key, item in value.items())
+    if isinstance(value, list | tuple | set | frozenset):
+        return any(_has_nul(item) for item in value)
+    return False
 
 
 @dataclasses.dataclass(frozen=True)
