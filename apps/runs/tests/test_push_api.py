@@ -7,6 +7,7 @@ from django.test import override_settings
 
 from apps.api_clients.models import ApiClient
 from apps.runs.models import EntityRequestCount, Run, RunEntity
+from main.api_errors import ErrorDetail, ValidationErrors
 from main.testing import TestCase
 
 TOKEN = "helix-test-token"
@@ -206,3 +207,27 @@ class PushApiTest(TestCase):
     @override_settings(HAWK_BACKGROUND_QUEUE_LIMIT=0)
     def test_priority_pushes_are_never_refused_for_capacity(self) -> None:
         assert self.push("fill-public-figure-analysis", {"entities": [pfa_entity(1)]}).status_code == 202
+
+
+@override_settings(HAWK_PUBLIC_URL="https://hawk.example.org", HAWK_BACKGROUND_QUEUE_LIMIT=0)
+class PushErrorBodiesTest(TestCase):
+    """Error bodies match the schemas openapi.json declares for them."""
+
+    @classmethod
+    @typing.override
+    def setUpTestData(cls) -> None:
+        ApiClient.create(name="helix", token=TOKEN)
+
+    def test_error_bodies_validate_against_their_declared_schemas(self) -> None:
+        url = "/api/v1/push/fill-pcode/"
+        cases = {
+            400: self.client.post(url, "{not json", content_type="application/json", headers=AUTH),
+            401: self.client.post(url, {"entities": [pcode_entity(1)]}, content_type="application/json"),
+            422: self.client.post(url, {"entities": []}, content_type="application/json", headers=AUTH),
+            429: self.client.post(url, {"entities": [pcode_entity(1)]}, content_type="application/json", headers=AUTH),
+        }
+        for status, response in cases.items():
+            with self.subTest(status):
+                assert response.status_code == status
+                schema = ValidationErrors if status == 422 else ErrorDetail
+                schema.model_validate(response.json())

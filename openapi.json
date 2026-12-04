@@ -25,6 +25,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
           }
         },
         "description": "Output version of each job, keyed by its Helix trigger action.",
@@ -54,12 +64,42 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushRefused"
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -102,12 +142,42 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushRefused"
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -150,12 +220,42 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PushRefused"
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -198,6 +298,20 @@
         "title": "JobVersion",
         "type": "object"
       },
+      "ErrorDetail": {
+        "description": "400 (body is not JSON), 401 (missing or unknown bearer token) and 429 (background queue full).",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
       "PushAccepted": {
         "properties": {
           "run_id": {
@@ -224,17 +338,70 @@
         "title": "PushAccepted",
         "type": "object"
       },
-      "PushRefused": {
+      "ValidationErrorItem": {
+        "description": "One pydantic validation error.",
+        "properties": {
+          "type": {
+            "description": "pydantic error type, for example `missing` or `too_short`",
+            "title": "Type",
+            "type": "string"
+          },
+          "loc": {
+            "description": "Path to the invalid value, starting with `body`",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Error parameters, when the type has any",
+            "title": "Ctx"
+          }
+        },
+        "required": [
+          "type",
+          "loc",
+          "msg"
+        ],
+        "title": "ValidationErrorItem",
+        "type": "object"
+      },
+      "ValidationErrors": {
+        "description": "422: the request body does not match the route's schema.",
         "properties": {
           "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationErrorItem"
+            },
             "title": "Detail",
-            "type": "string"
+            "type": "array"
           }
         },
         "required": [
           "detail"
         ],
-        "title": "PushRefused",
+        "title": "ValidationErrors",
         "type": "object"
       },
       "FillPcodeInput": {

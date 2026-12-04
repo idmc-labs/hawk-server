@@ -22,7 +22,7 @@ Open items before production: [`CHECKLIST.md`](CHECKLIST.md).
 ## Layout
 
 ```
-main/                 settings, urls, asgi, wsgi, celery, cronjobs (beat schedule), sentry, logging, api.py (NinjaAPI), graphql/ (schema), testing.py, tests/
+main/                 settings, urls, asgi, wsgi, celery, cronjobs (beat schedule), sentry, logging, api.py (NinjaAPI), api_errors.py (error response schemas), graphql/ (schema), testing.py, tests/
 apps/users/           custom User (email login), session auth mutations, UserMeType (session user) and UserType (masked email), admin
 apps/common/          graphql_schema, openapi_schema and run_celery_dev management commands, PostGIS extension migration
 apps/api_clients/     ApiClient (REST API bearer tokens), ninja auth, admin, create_api_client command

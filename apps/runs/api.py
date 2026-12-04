@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field, create_model, model_validator
 from apps.jobs.base import JobQueue
 from apps.jobs.registry import JOBS
 from apps.runs.push import BackgroundQueueFullError, PushedEntity, push_entities
+from main.api_errors import INVALID_BODY, UNAUTHORIZED, ErrorDetail
 
 if typing.TYPE_CHECKING:
     from apps.api_clients.models import ApiClient
@@ -25,10 +26,6 @@ class PushAccepted(Schema):
     run_id: uuid.UUID
     run_url: str = Field(description="Absolute URL of the run page")
     accepted: int = Field(description="Entities queued")
-
-
-class PushRefused(Schema):
-    detail: str
 
 
 class _PushRequestBase(Schema):
@@ -89,7 +86,7 @@ def _add_push_route(job: AnyJob) -> None:
         f"/{job.slug}/",
         ["POST"],
         push,
-        response={202: PushAccepted, 429: PushRefused},
+        response={202: PushAccepted, **UNAUTHORIZED, **INVALID_BODY, 429: ErrorDetail},
         operation_id=f"push_{job.name}",
         summary=f"Queue entities for {job.name}",
         description=(
