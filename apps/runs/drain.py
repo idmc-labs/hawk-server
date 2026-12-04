@@ -16,14 +16,16 @@ import typing
 import uuid
 
 import pydantic
+from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Case, Count, Exists, F, OuterRef, Value, When
+from django.db.models import Case, CharField, Count, Exists, F, OuterRef, Value, When
+from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
 from apps.jobs import registry
 from apps.jobs.base import EntityType, Item, JobQueue, Ok
 from apps.runs import cache, locks, writeback
-from apps.runs.models import RunEntity
+from apps.runs.models import RunEntity, supersede_older
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -85,8 +87,10 @@ def claim_batch(lock_connection: locks.AdvisoryLockConnection, jobs: Sequence[An
     """Claim up to `batch_size` queued rows of one job: priority rows first, then the oldest.
 
     Jobs already running `concurrency` batches are skipped, and so are rows whose entity is being
-    processed. The entity locks are taken on `lock_connection` before the claim commits, so a
-    `processing` row always has a lock holder unless its worker is gone.
+    processed. A queued row with a newer row of its job and entity is superseded instead, so a
+    batch holds one row per entity, the latest push. The entity locks are taken on
+    `lock_connection` before the claim commits, so a `processing` row always has a lock holder
+    unless its worker is gone.
     """
     if shutdown_requested():
         return None
@@ -96,14 +100,21 @@ def claim_batch(lock_connection: locks.AdvisoryLockConnection, jobs: Sequence[An
         with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(%s)", [locks.CLAIM_LOCK_KEY])
+            queued = RunEntity.objects.filter(status=RunEntity.Status.QUEUED, job__in=jobs_by_name)
+            supersede_older(queued)
+            _fail_exhausted(queued)
             candidates = _claimable(_open_jobs(jobs))
             job_name = candidates.values_list("job", flat=True).first()
             if job_name is None:
                 return None
             job = jobs_by_name[job_name]
+            seen: set[tuple[int, int]] = set()
             for row in candidates.filter(job=job.name).select_for_update(skip_locked=True, of=("self",))[: job.batch_size]:
-                if lock_connection.try_lock(*entity_lock_key(row)):
+                key = entity_lock_key(row)
+                # A session can take an advisory lock it already holds; one row per entity.
+                if key not in seen and lock_connection.try_lock(*key):
                     claimed.append(row)
+                seen.add(key)
             if not claimed:
                 return None
             claim_id = uuid.uuid4()
@@ -142,9 +153,9 @@ def _process_batch(lock_connection: locks.AdvisoryLockConnection, batch: Claimed
     """Commit cached outputs, run the job on the rest, and commit the results.
 
     Successful outputs of rows this worker still owns go to the result cache, in the transaction
-    that commits them. A job exception fails every row it ran on
-    with the exception text. At shutdown, rows the job has not started on go back to the queue
-    with the claim's attempt taken back; a job already running finishes and its results are
+    that commits them. A job exception fails every row it ran on with the exception text. At
+    shutdown, rows the job has not started on go back to the queue with the claim's attempt taken
+    back, or are superseded by a newer push; a job already running finishes and its results are
     committed, so the worker's grace period must cover one batch.
     """
     job = batch.job
@@ -211,7 +222,9 @@ def reap_stale_claims() -> int:
     """Put `processing` rows whose entity lock nobody holds back in the queue. Returns how many.
 
     Claims take the entity locks before they commit, so a `processing` row without a lock holder
-    belongs to a worker that is gone. `attempts` keeps the lost claim.
+    belongs to a worker that is gone. `attempts` keeps the lost claim; a row at
+    HAWK_MAX_CLAIM_ATTEMPTS fails instead, so an entity that kills its worker does not loop. A row
+    with a newer row of its job and entity is superseded instead.
     """
     processing = list(
         RunEntity.objects.filter(status=RunEntity.Status.PROCESSING).values_list(
@@ -226,16 +239,32 @@ def reap_stale_claims() -> int:
         for pk, claim_id, entity_type, entity_id in processing
         if (EntityType(entity_type).lock_code, entity_id) not in held
     ]
-    requeued = 0
+    requeued = failed = superseded = 0
     for pk, claim_id in stale:
-        requeued += RunEntity.objects.filter(pk=pk, status=RunEntity.Status.PROCESSING, claim_id=claim_id).update(
-            status=RunEntity.Status.QUEUED,
-            claimed_at=None,
-            updated_at=timezone.now(),
-        )
+        lost_claim = RunEntity.objects.filter(pk=pk, status=RunEntity.Status.PROCESSING, claim_id=claim_id)
+        superseded += supersede_older(lost_claim)
+        failed += _fail_exhausted(lost_claim)
+        requeued += lost_claim.update(status=RunEntity.Status.QUEUED, claimed_at=None, updated_at=timezone.now())
     if requeued:
         logger.warning("Requeued %s processing entities whose worker is gone", requeued)
+    if failed:
+        logger.warning("Failed %s processing entities whose worker is gone, at max attempts", failed)
+    if superseded:
+        logger.warning("Superseded %s processing entities whose worker is gone: a newer push replaces them", superseded)
     return requeued
+
+
+def _fail_exhausted(rows: QuerySet[RunEntity]) -> int:
+    """Fail the `rows` claimed HAWK_MAX_CLAIM_ATTEMPTS times or more. Returns how many."""
+    return rows.filter(attempts__gte=settings.HAWK_MAX_CLAIM_ATTEMPTS).update(
+        status=RunEntity.Status.FAILED,
+        failure_reason=Concat(
+            Value("Exceeded max attempts (worker died "),
+            Cast("attempts", CharField()),
+            Value(" times)"),
+        ),
+        updated_at=timezone.now(),
+    )
 
 
 def entity_lock_key(row: RunEntity) -> tuple[int, int]:
@@ -291,8 +320,10 @@ def _save(rows: list[RunEntity]) -> None:
 
 
 def _requeue(rows: list[RunEntity]) -> None:
-    """Put `rows` back in the queue and take back the attempt of their claim."""
-    RunEntity.objects.filter(pk__in=[row.pk for row in rows]).update(
+    """Put `rows` back in the queue and take back the attempt of their claim; supersede those a newer push replaces."""
+    owned = RunEntity.objects.filter(pk__in=[row.pk for row in rows])
+    supersede_older(owned)
+    owned.filter(status=RunEntity.Status.PROCESSING).update(
         status=RunEntity.Status.QUEUED,
         claimed_at=None,
         attempts=F("attempts") - 1,

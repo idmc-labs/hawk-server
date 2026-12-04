@@ -57,6 +57,7 @@ env = environ.Env(
     HAWK_PUBLIC_URL=(str, ""),  # Base of the run page URLs sent to Helix; empty: APP_DOMAIN
     HAWK_BACKGROUND_QUEUE_LIMIT=(int, 5000),  # Most queued background entities; a push beyond it gets 429
     HAWK_CACHE_TTL_DAYS=(int, 30),  # Days a job result stays in the result cache
+    HAWK_MAX_CLAIM_ATTEMPTS=(int, 3),  # Claims of one entity before it fails; each lost claim is a dead worker
     # Jobs (mocked data-team jobs, apps/jobs/mocks/)
     HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity
     HAWK_MOCK_FAILURE_RATE=(float, 0.0),  # 0.0 to 1.0; share of entities that fail, chosen by entity id
@@ -273,6 +274,7 @@ LOGGING = {
 HAWK_PUBLIC_URL = (env.str("HAWK_PUBLIC_URL") or env.str("APP_DOMAIN")).rstrip("/")
 HAWK_BACKGROUND_QUEUE_LIMIT = env.int("HAWK_BACKGROUND_QUEUE_LIMIT")
 HAWK_CACHE_TTL_DAYS = env.int("HAWK_CACHE_TTL_DAYS")
+HAWK_MAX_CLAIM_ATTEMPTS = env.int("HAWK_MAX_CLAIM_ATTEMPTS")
 
 # Jobs
 HAWK_MOCK_DELAY_SECONDS = env.float("HAWK_MOCK_DELAY_SECONDS")

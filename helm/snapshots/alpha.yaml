@@ -38,6 +38,7 @@ data:
   DJANGO_TIME_ZONE: "UTC"
   HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
   HAWK_CACHE_TTL_DAYS: "30"
+  HAWK_MAX_CLAIM_ATTEMPTS: "3"
   HAWK_MOCK_DELAY_SECONDS: "0"
   HAWK_MOCK_FAILURE_RATE: "0"
   HAWK_PUBLIC_URL: "https://hawk-1-api.alpha.example.com"
@@ -89,7 +90,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: api
@@ -222,7 +223,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: worker-addon
@@ -349,7 +350,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: worker
@@ -485,7 +486,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: worker
@@ -615,7 +616,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: hook
@@ -717,7 +718,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: hook
@@ -818,7 +819,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: f90b2a1493ce3e6db837841fa9b530b2fddb2541769756e9c0ee3cda7b8cdf44
+        checksum/configmap: 5fb114f63141d6b896e1ba13d9a951cfbbd07179da29ae1d3cef2acd046642cd
       labels:
         app: hawk
         component: hook

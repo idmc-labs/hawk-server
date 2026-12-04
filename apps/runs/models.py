@@ -3,6 +3,8 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Exists, OuterRef, QuerySet, Subquery
+from django.utils import timezone
 
 from apps.api_clients.models import ApiClient
 from apps.jobs.base import EntityType, JobQueue
@@ -73,6 +75,32 @@ class RunEntity(models.Model):
     @typing.override
     def __str__(self) -> str:
         return f"{self.job} {self.entity_type} {self.entity_id} ({self.status})"
+
+
+def newer_rows(*statuses: str) -> QuerySet[RunEntity]:
+    """Rows of the outer row's job and entity (OuterRef) pushed after it, in `statuses` (any if none), newest first.
+
+    Pushes run one at a time (apps.runs.push), so a later push has higher primary keys.
+    """
+    rows = RunEntity.objects.filter(
+        job=OuterRef("job"),
+        entity_type=OuterRef("entity_type"),
+        entity_id=OuterRef("entity_id"),
+        pk__gt=OuterRef("pk"),
+    )
+    if statuses:
+        rows = rows.filter(status__in=statuses)
+    return rows.order_by("-pk")
+
+
+def supersede_older(rows: QuerySet[RunEntity], *newer_statuses: str) -> int:
+    """Mark `superseded` each of `rows` that has a newer row (see `newer_rows`), linked to the newest. Returns how many."""
+    newer = newer_rows(*newer_statuses)
+    return rows.filter(Exists(newer)).update(
+        status=RunEntity.Status.SUPERSEDED,
+        superseded_by=Subquery(newer.values("pk")[:1]),
+        updated_at=timezone.now(),
+    )
 
 
 class EntityRequestCount(models.Model):

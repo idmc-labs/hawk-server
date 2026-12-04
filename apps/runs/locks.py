@@ -22,7 +22,11 @@ if typing.TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# One-bigint keys. Keep them distinct; each names one process-wide lock.
+# One-bigint keys. Keep them distinct; each names one process-wide lock. The one-key space does
+# not overlap the two-key entity locks.
+PUSH_LOCK_KEY = 4_815_162_342
+"""pg_advisory_xact_lock that serializes pushes (apps.runs.push)."""
+
 CLAIM_LOCK_KEY = 4_815_162_343
 """pg_advisory_xact_lock that serializes queue claims, so per-job concurrency counts stay exact."""
 

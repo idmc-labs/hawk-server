@@ -8,16 +8,12 @@ from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
 from apps.jobs.base import JobQueue
-from apps.runs import queue
+from apps.runs import locks, queue
 from apps.runs.models import EntityRequestCount, Run, RunEntity
 
 if typing.TYPE_CHECKING:
     from apps.api_clients.models import ApiClient
     from apps.jobs.registry import AnyJob
-
-# pg_advisory_xact_lock key that serializes background pushes, so two pushes cannot both
-# pass the capacity check. The one-key space does not overlap the two-key entity locks.
-BACKGROUND_PUSH_LOCK_KEY = 4_815_162_342
 
 
 class PushedEntity(typing.NamedTuple):
@@ -37,9 +33,15 @@ def push_entities(job: AnyJob, api_client: ApiClient, queue_name: JobQueue, enti
     Queued rows of the same job and entity become `superseded`; rows already processing stay.
     A background push that would take the queue over HAWK_BACKGROUND_QUEUE_LIMIT raises
     BackgroundQueueFullError and writes nothing. Priority pushes are never refused.
+
+    Pushes run one at a time (PUSH_LOCK_KEY, held until commit), so each push supersedes the rows
+    of every earlier push, a later push has higher RunEntity primary keys, and two background
+    pushes cannot both pass the capacity check.
     """
-    entity_ids = [entity.id for entity in entities]
+    entity_ids = sorted(entity.id for entity in entities)
     with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [locks.PUSH_LOCK_KEY])
         if queue_name == JobQueue.BACKGROUND:
             _check_background_capacity(job, entity_ids)
         run = Run.objects.create(job=job.name, queue=queue_name, api_client=api_client, accepted=len(entities))
@@ -74,8 +76,6 @@ def _queued_rows(job: AnyJob, entity_ids: list[int]):
 
 
 def _check_background_capacity(job: AnyJob, entity_ids: list[int]) -> None:
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [BACKGROUND_PUSH_LOCK_KEY])
     limit: int = settings.HAWK_BACKGROUND_QUEUE_LIMIT
     queued = (
         RunEntity.objects.filter(status=RunEntity.Status.QUEUED, queue=JobQueue.BACKGROUND)
@@ -87,6 +87,7 @@ def _check_background_capacity(job: AnyJob, entity_ids: list[int]) -> None:
 
 
 def _count_requests(job: AnyJob, entity_ids: list[int]) -> None:
+    """Add one request to the count of each entity. `entity_ids` is sorted, so concurrent upserts lock rows in one order."""
     table = EntityRequestCount._meta.db_table
     with connection.cursor() as cursor:
         cursor.execute(

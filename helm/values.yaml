@@ -111,6 +111,7 @@ app:
     HAWK_PUBLIC_URL: "https://{{ .Values.api.ingress.host }}"
     HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
     HAWK_CACHE_TTL_DAYS: "30"
+    HAWK_MAX_CLAIM_ATTEMPTS: "3"
     # Jobs: mocked data-team jobs
     HAWK_MOCK_DELAY_SECONDS: "0"
     HAWK_MOCK_FAILURE_RATE: "0"

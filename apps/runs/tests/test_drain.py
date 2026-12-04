@@ -7,6 +7,7 @@ import warnings
 from unittest import mock
 
 from django.db import connection
+from django.test import override_settings
 
 from apps.api_clients.models import ApiClient
 from apps.jobs.base import Err, Item, JobQueue, Ok
@@ -169,6 +170,60 @@ class ClaimTest(DrainTestCase):
         assert self.rows("status") == [(1, "ready"), (1, "queued"), (2, "ready")]
 
 
+class LatestPushWinsTest(DrainTestCase):
+    def all_rows(self) -> list[tuple[int, str, int | None]]:
+        return list(RunEntity.objects.order_by("pk").values_list("pk", "status", "superseded_by"))
+
+    def test_an_older_queued_row_is_superseded_at_claim_and_never_run(self) -> None:
+        self.push(1)
+        self.push(1)
+        # A queued row beside a newer one, as a requeue racing a push leaves it.
+        older = RunEntity.objects.order_by("pk").first()
+        assert older is not None
+        RunEntity.objects.filter(pk=older.pk).update(status=RunEntity.Status.QUEUED, superseded_by=None)
+
+        assert self.drain_once() is True
+
+        assert self.runner.batches == [[1]]
+        [(older_pk, older_status, superseded_by), (newer_pk, newer_status, _)] = self.all_rows()
+        assert (older_pk, older_status, superseded_by) == (older.pk, "superseded", newer_pk)
+        assert newer_status == "ready"
+
+    def test_a_lost_claim_with_a_newer_push_is_superseded_not_requeued(self) -> None:
+        self.push(1)
+        with locks.AdvisoryLockConnection() as lock_connection:
+            drain.claim_batch(lock_connection, [self.job])
+            self.push(1)
+
+        with self.assertLogs("apps.runs.drain", "WARNING"):
+            assert drain.reap_stale_claims() == 0
+
+        [(_, older_status, superseded_by), (newer_pk, newer_status, _)] = self.all_rows()
+        assert (older_status, superseded_by, newer_status) == ("superseded", newer_pk, "queued")
+        assert self.drain_once() is True
+        assert self.runner.batches == [[1]]
+
+    def test_a_batch_requeued_at_shutdown_with_a_newer_push_is_superseded(self) -> None:
+        self.addCleanup(drain.clear_shutdown)
+        self.push(1, 2)
+        with locks.AdvisoryLockConnection() as lock_connection:
+            batch = drain.claim_batch(lock_connection, [self.job])
+            assert batch is not None
+            self.push(1)
+            drain.request_shutdown()
+            drain.process_batch(lock_connection, batch)
+        drain.clear_shutdown()
+
+        assert self.all_rows() == [
+            (mock.ANY, "superseded", self.all_rows()[2][0]),
+            (mock.ANY, "queued", None),
+            (mock.ANY, "queued", None),
+        ]
+        while self.drain_once():
+            pass
+        assert self.runner.batches == [[2, 1]]
+
+
 class ResultTest(DrainTestCase):
     def test_a_cached_output_skips_the_job(self) -> None:
         self.push(1)
@@ -328,6 +383,32 @@ class FenceAndReaperTest(DrainTestCase):
                     (2, "queued", 1, None),
                     (3, "processing", 1, mock.ANY),
                 ]
+
+    @override_settings(HAWK_MAX_CLAIM_ATTEMPTS=2)
+    def test_reaper_fails_a_row_whose_worker_died_max_attempts_times(self) -> None:
+        self.push(1)
+        for _ in range(2):
+            with locks.AdvisoryLockConnection() as lock_connection:
+                drain.claim_batch(lock_connection, [self.job])
+            with self.assertLogs("apps.runs.drain", "WARNING"):
+                drain.reap_stale_claims()
+
+        assert self.rows("status", "attempts", "failure_reason") == [
+            (1, "failed", 2, "Exceeded max attempts (worker died 2 times)"),
+        ]
+        assert self.drain_once() is False
+
+    def test_a_queued_row_at_max_attempts_is_failed_instead_of_claimed(self) -> None:
+        self.push(1, 2)
+        RunEntity.objects.filter(entity_id=1).update(attempts=3)
+
+        assert self.drain_once() is True
+
+        assert self.runner.batches == [[2]]
+        assert self.rows("status", "attempts", "failure_reason") == [
+            (1, "failed", 3, "Exceeded max attempts (worker died 3 times)"),
+            (2, "ready", 1, ""),
+        ]
 
 
 class ShutdownTest(DrainTestCase):
