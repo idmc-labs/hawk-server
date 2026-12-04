@@ -52,10 +52,15 @@ data:
   DJANGO_TIME_ZONE: "UTC"
   HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
   HAWK_CACHE_TTL_DAYS: "30"
+  HAWK_HELIX_WRITER: "fake"
   HAWK_MAX_CLAIM_ATTEMPTS: "3"
   HAWK_MOCK_DELAY_SECONDS: "0"
   HAWK_MOCK_FAILURE_RATE: "0"
   HAWK_PUBLIC_URL: "https://hawk.example.com"
+  HAWK_READY_MAX_AGE_HOURS: "24"
+  HAWK_WRITEBACK_INTERVAL_MINUTES: "5"
+  HAWK_WRITEBACK_MAX_ATTEMPTS: "5"
+  HAWK_WRITEBACK_MAX_ENTITIES: "2000"
   POSTGRES_SSLMODE: "require"
   SENTRY_TRACES_SAMPLE_RATE: "0.1"
 
@@ -104,7 +109,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: api
@@ -193,7 +198,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: worker-addon
@@ -276,7 +281,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: worker
@@ -368,7 +373,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: worker
@@ -454,7 +459,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -512,7 +517,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -569,7 +574,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 49f1853e5a9c5a6cbe9802ee22201db5caca2bcc6b8e9096685c03825d78cfe0
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -694,6 +699,9 @@ spec:
   - remoteRef:
       key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME
     secretKey: AWS_S3_STATIC_BUCKET_NAME
+  - remoteRef:
+      key: /hawk/prod/HELIX_PASSWORD
+    secretKey: HELIX_PASSWORD
   - remoteRef:
       key: rds!db-00000000-0000-0000-0000-000000000000
       property: username

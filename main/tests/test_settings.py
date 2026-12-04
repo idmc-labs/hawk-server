@@ -25,3 +25,20 @@ def test_public_url_defaults_to_app_domain() -> None:
         "https://api.example.org"
     )
     assert settings_from_env(HAWK_PUBLIC_URL="https://hawk.example.org/")["HAWK_PUBLIC_URL"] == "https://hawk.example.org"
+
+
+def test_helix_writer_must_be_known() -> None:
+    assert settings_from_env(HAWK_HELIX_WRITER=None)["HAWK_HELIX_WRITER"] == "fake"
+    with pytest.raises(ImproperlyConfigured, match="HAWK_HELIX_WRITER"):
+        settings_from_env(HAWK_HELIX_WRITER="graphql")
+
+
+def test_pyhelix_writer_needs_helix_credentials() -> None:
+    credentials = {
+        "HELIX_BASE_DOMAIN": "https://helix.example.org",
+        "HELIX_EMAIL": "hawk@example.org",
+        "HELIX_PASSWORD": "x",
+    }
+    assert settings_from_env(HAWK_HELIX_WRITER="pyhelix", **credentials)["HELIX_EMAIL"] == "hawk@example.org"
+    with pytest.raises(ImproperlyConfigured, match="HELIX_PASSWORD"):
+        settings_from_env(HAWK_HELIX_WRITER="pyhelix", **{**credentials, "HELIX_PASSWORD": ""})

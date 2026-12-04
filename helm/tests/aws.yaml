@@ -42,6 +42,8 @@ app:
             remoteRef: {key: /hawk/prod/AWS_S3_MEDIA_BUCKET_NAME}
           - secretKey: AWS_S3_STATIC_BUCKET_NAME
             remoteRef: {key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME}
+          - secretKey: HELIX_PASSWORD
+            remoteRef: {key: /hawk/prod/HELIX_PASSWORD}
           # RDS-managed master user secret in Secrets Manager (JSON keys username, password).
           - secretKey: POSTGRES_USER
             remoteRef: {key: "rds!db-00000000-0000-0000-0000-000000000000", property: username}

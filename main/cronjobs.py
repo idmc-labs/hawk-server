@@ -4,6 +4,7 @@ settings.py imports this module, so it imports no Django models or apps.
 """
 
 import typing
+from datetime import timedelta
 
 from celery.schedules import crontab
 from celery.schedules import schedule as interval
@@ -24,6 +25,31 @@ class TimeConstants:
     EVERY_HOUR = crontab(minute="0")
     EVERY_DAY = crontab(minute="1", hour="1")
     EVERY_WEEK = crontab(minute="1", hour="1", day_of_week="1")
+
+
+class SettingInterval(interval):
+    """Every `minutes_setting` minutes: a Django setting, read each time beat checks the schedule.
+
+    settings.py imports this module before it reads the environment, so the period is looked up lazily.
+    """
+
+    def __init__(self, minutes_setting: str) -> None:
+        self.minutes_setting = minutes_setting
+        super().__init__()
+
+    @property
+    def run_every(self) -> timedelta:
+        from django.conf import settings  # noqa: PLC0415
+
+        return timedelta(minutes=getattr(settings, self.minutes_setting))
+
+    @run_every.setter
+    def run_every(self, value: typing.Any) -> None:
+        """schedule.__init__ assigns run_every; the setting takes its place."""
+
+    @typing.override
+    def __reduce__(self) -> typing.Any:
+        return self.__class__, (self.minutes_setting,)
 
 
 class CeleryQueue:
@@ -108,6 +134,11 @@ SCHEDULES: dict[str, CronJob] = {
         schedule=TimeConstants.EVERY_MINUTE,
         options=CronJobOption(expire_seconds=TimeConstants.SECONDS_IN_A_MINUTE),
         sentry_config=CronJobSentryConfig(checkin_margin=2, max_runtime=2, failure_issue_threshold=5),
+    ),
+    "flush-writebacks": CronJob(
+        task="apps.runs.tasks.flush_writebacks",
+        schedule=SettingInterval("HAWK_WRITEBACK_INTERVAL_MINUTES"),
+        options=CronJobOption(expire_seconds=TimeConstants.SECONDS_IN_A_MINUTE),
     ),
     "purge-expired-cache": CronJob(
         task="apps.runs.tasks.purge_expired_cache",

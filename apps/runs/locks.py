@@ -30,8 +30,12 @@ PUSH_LOCK_KEY = 4_815_162_342
 CLAIM_LOCK_KEY = 4_815_162_343
 """pg_advisory_xact_lock that serializes queue claims, so per-job concurrency counts stay exact."""
 
-# libpq TCP keepalives of the lock connection: first probe after 30 s idle, then every 10 s,
-# dead after 3 unanswered probes.
+WRITEBACK_LOCK_KEY = 4_815_162_344
+"""Session lock held during every Helix write (apps.runs.writeback): one write in flight per deployment."""
+
+# TCP keepalives of the lock connection, on both ends: first probe after 30 s idle, then every
+# 10 s, dead after 3 unanswered probes. The client end (libpq) detects a lost server; the server
+# end detects a vanished worker and ends its session, which releases the worker's locks.
 _KEEPALIVE_IDLE, _KEEPALIVE_INTERVAL, _KEEPALIVE_COUNT = 30, 10, 3
 KEEPALIVE_OPTIONS: dict[str, typing.Any] = {
     "keepalives": 1,

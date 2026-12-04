@@ -29,6 +29,8 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 - [ ] Dragonfly operator in the cluster: `helm/values/operators/dragonfly.yaml` deploys Dragonfly for the cache and the Celery broker. tc-talos has the operator.
 - [ ] Two buckets: media (private, served through presigned URLs) and static (public read; the collect-static hook uploads to it). Add CORS only if a frontend fetches from them.
 - [ ] First admin user: run `./manage.py createsuperuser` once in each environment.
+- [ ] Helix write-back: `HAWK_HELIX_WRITER` stays `fake` (results are marked sent and never reach Helix) until Helix has the bulk-edit mutation (A3.1.1, `docs/helix-contract.md`). Then a Helix service account with the bulk-edit permission; `HELIX_BASE_DOMAIN` and `HELIX_EMAIL` in the deploy values, `HELIX_PASSWORD` in `extra-secrets` (on AWS an SSM SecureString and an ExternalSecret entry); `HAWK_HELIX_WRITER: pyhelix`.
+- [ ] Sentry alert rule for the "entities were ready for more than 24 hours and failed" error of `apps.runs.writeback`.
 
 ## tc-talos alpha
 

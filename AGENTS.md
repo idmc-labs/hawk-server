@@ -10,7 +10,7 @@ blueprint: django-v0.1.0-dev1
 - PostgreSQL with PostGIS (GeoDjango); Dragonfly (Redis protocol) for the cache and the Celery broker.
 - REST API for machine clients (Helix) with django-ninja under `/api/v1/`, bearer token per `ApiClient`.
 - GraphQL API for the UI with strawberry-graphql-django. Both are served by gunicorn with uvicorn workers.
-- Celery on two queues, each with its own workers: `jobs` (queue drains, which run the data-team jobs) and `default` (periodic tasks). Beat sends the periodic tasks. To pause processing, scale the `jobs` worker Deployment to 0 (`docker compose stop worker-jobs` locally): pushes are still accepted and queued, and a worker that stops finishes its batch and leaves the rest queued.
+- Celery on two queues, each with its own workers: `jobs` (queue drains, which run the data-team jobs) and `default` (periodic tasks, Helix write-backs). Beat sends the periodic tasks. To pause processing, scale the `jobs` worker Deployment to 0 (`docker compose stop worker-jobs` locally): pushes are still accepted and queued, and a worker that stops finishes its batch and leaves the rest queued. A stopping `jobs` worker gets 120 s for its batch (`terminationGracePeriodSeconds` in helm, `stop_grace_period` in compose, where `run_celery_dev` passes SIGTERM to the worker and waits for it).
 - S3 storage through django-storages: `media` bucket private (presigned URLs), `static` bucket public read. SeaweedFS stands in for S3 locally.
 - Sentry for errors (an empty `SENTRY_DSN` skips it).
 - Helm chart `hawk-helm` built on `banjo-helm`, published with the image to `ghcr.io/idmc-labs` by `toggle-corp/banjo-action`.
@@ -27,7 +27,8 @@ apps/users/           custom User (email login), session auth mutations, UserMeT
 apps/common/          graphql_schema, openapi_schema and run_celery_dev management commands, PostGIS extension migration
 apps/api_clients/     ApiClient (REST API bearer tokens), ninja auth, admin, create_api_client command
 apps/jobs/            job registry (one module per job: pydantic input, preconditions and output models), JOB_VERSIONS, mocks/ (stand-ins for the data-team package), GET /api/v1/jobs/
-apps/runs/            Run, RunEntity (Postgres queue of record), EntityRequestCount; push routes POST /api/v1/push/<job>/ generated from the job registry; drain (claim, run, fence check, reaper), job result cache, advisory lock connection
+apps/runs/            Run, RunEntity (Postgres queue of record), EntityRequestCount; push routes POST /api/v1/push/<job>/ generated from the job registry; drain (claim, run, fence check, reaper), job result cache, advisory lock connection, write-back to Helix (background flush, priority write)
+apps/helix/           HelixWriter (Helix bulk edits): fake (in memory, the default) and pyhelix (GraphQL over httpx), chosen by HAWK_HELIX_WRITER
 scripts/              prod/run_web.sh (image, helm), dev/run_{web,worker,beat}.sh (compose only), run_tests.sh (CI and local)
 helm/                 chart: values.yaml, values/operators/dragonfly.yaml and values/traefik.yaml (every target), one overlay per target (values/alpha.yaml tc-talos alpha, values/aws.yaml AWS), tests/, snapshots/, update-snapshots.sh
 fugit/                git submodule; helm/update-snapshots.sh calls its snapshot script

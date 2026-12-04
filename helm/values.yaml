@@ -112,6 +112,13 @@ app:
     HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
     HAWK_CACHE_TTL_DAYS: "30"
     HAWK_MAX_CLAIM_ATTEMPTS: "3"
+    # Write-back to Helix. pyhelix also needs HELIX_BASE_DOMAIN and HELIX_EMAIL (per
+    # deployment, here or in the deploy values) and HELIX_PASSWORD (extraSecretsName Secret).
+    HAWK_HELIX_WRITER: fake
+    HAWK_WRITEBACK_INTERVAL_MINUTES: "5"
+    HAWK_WRITEBACK_MAX_ENTITIES: "2000"
+    HAWK_WRITEBACK_MAX_ATTEMPTS: "5"
+    HAWK_READY_MAX_AGE_HOURS: "24"
     # Jobs: mocked data-team jobs
     HAWK_MOCK_DELAY_SECONDS: "0"
     HAWK_MOCK_FAILURE_RATE: "0"
@@ -126,3 +133,4 @@ app:
   # tc-talos alpha: deploy-repo values; DJANGO_SECRET_KEY and SENTRY_DSN. The deploy
   #   values read the other keys from banjo-alpha-deps Secrets (extraEnvVars).
   # AWS: values/aws.yaml; filled by the deploy repo's ExternalSecret.
+  # Every target, with HAWK_HELIX_WRITER=pyhelix: HELIX_PASSWORD.
