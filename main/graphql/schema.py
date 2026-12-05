@@ -6,8 +6,6 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from strawberry.django.views import AsyncGraphQLView
 from strawberry_django.optimizer import DjangoOptimizerExtension
 
-from apps.notes.graphql import mutations as notes_mutations
-from apps.notes.graphql import queries as notes_queries
 from apps.users.graphql import mutations as users_mutations
 from apps.users.graphql import queries as users_queries
 
@@ -39,7 +37,6 @@ class GraphQLView(AsyncGraphQLView):
 @strawberry.type
 class Query(
     users_queries.Query,
-    notes_queries.Query,
 ):
     pass
 
@@ -47,7 +44,6 @@ class Query(
 @strawberry.type
 class Mutation(
     users_mutations.Mutation,
-    notes_mutations.Mutation,
 ):
     pass
 

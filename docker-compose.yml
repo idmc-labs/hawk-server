@@ -43,6 +43,23 @@ x-server: &server
     AWS_S3_SECRET_ACCESS_KEY: ${AWS_S3_SECRET_ACCESS_KEY-devsecretkey}
     AWS_S3_MEDIA_BUCKET_NAME: ${AWS_S3_MEDIA_BUCKET_NAME:-media}
     AWS_S3_STATIC_BUCKET_NAME: ${AWS_S3_STATIC_BUCKET_NAME:-static}
+    # Runs: an empty HAWK_PUBLIC_URL means APP_DOMAIN
+    HAWK_PUBLIC_URL: ${HAWK_PUBLIC_URL-}
+    HAWK_BACKGROUND_QUEUE_LIMIT: ${HAWK_BACKGROUND_QUEUE_LIMIT:-5000}
+    HAWK_CACHE_TTL_DAYS: ${HAWK_CACHE_TTL_DAYS:-30}
+    HAWK_MAX_CLAIM_ATTEMPTS: ${HAWK_MAX_CLAIM_ATTEMPTS:-3}
+    # Write-back to Helix: the fake writer records writes in memory. pyhelix needs the HELIX_* values (.env).
+    HAWK_HELIX_WRITER: ${HAWK_HELIX_WRITER:-fake}
+    HELIX_BASE_DOMAIN: ${HELIX_BASE_DOMAIN-}
+    HELIX_EMAIL: ${HELIX_EMAIL-}
+    HELIX_PASSWORD: ${HELIX_PASSWORD-}
+    HAWK_WRITEBACK_INTERVAL_MINUTES: ${HAWK_WRITEBACK_INTERVAL_MINUTES:-5}
+    HAWK_WRITEBACK_MAX_ENTITIES: ${HAWK_WRITEBACK_MAX_ENTITIES:-2000}
+    HAWK_WRITEBACK_MAX_ATTEMPTS: ${HAWK_WRITEBACK_MAX_ATTEMPTS:-5}
+    HAWK_READY_MAX_AGE_HOURS: ${HAWK_READY_MAX_AGE_HOURS:-24}
+    # Jobs: mocked data-team jobs
+    HAWK_MOCK_DELAY_SECONDS: ${HAWK_MOCK_DELAY_SECONDS:-0}
+    HAWK_MOCK_FAILURE_RATE: ${HAWK_MOCK_FAILURE_RATE:-0}
     # Sentry: an empty DSN skips init
     SENTRY_DSN: ${SENTRY_DSN-}
     # gunicorn: reload on code change in local dev
@@ -66,13 +83,23 @@ services:
     ports:
       - "8000:8000"
 
-  # The worker restarts when a Python file under apps/ or main/ changes (run_celery_dev).
+  # Workers restart when a Python file under apps/ or main/ changes (run_celery_dev).
   # Beat does not: `docker compose restart beat` after a schedule change.
-  # Two prefork processes instead of Celery's default of one per CPU; the shell or .env
-  # sets CELERY_DEV_CONCURRENCY.
+  # Two prefork processes each instead of Celery's default of one per CPU; the shell or .env
+  # sets CELERY_DEV_CONCURRENCY. `worker` takes the `default` Celery queue, `worker-jobs`
+  # the `jobs` queue (queue drains), as the two helm worker deployments do.
   worker:
     <<: *server
-    command: ./scripts/dev/run_worker.sh --concurrency ${CELERY_DEV_CONCURRENCY:-2}
+    command: ./scripts/dev/run_worker.sh -Q default --concurrency ${CELERY_DEV_CONCURRENCY:-2}
+    environment:
+      <<: *server-env
+      DJANGO_APP_TYPE: worker
+
+  # A stopping worker finishes its running batch first (helm: terminationGracePeriodSeconds).
+  worker-jobs:
+    <<: *server
+    command: ./scripts/dev/run_worker.sh -Q jobs --concurrency ${CELERY_DEV_CONCURRENCY:-2}
+    stop_grace_period: 120s
     environment:
       <<: *server-env
       DJANGO_APP_TYPE: worker

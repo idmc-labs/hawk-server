@@ -1,0 +1,54 @@
+{% extends "runs/base.html" %}
+{% block title %}Status{% endblock %}
+{% block content %}
+<h1>Status</h1>
+
+<h2>Background queue</h2>
+<p>{{ background.queued }} of {{ background.limit }} queued ({{ background.percent }}%)</p>
+<div class="bar{% if background.percent >= 100 %} full{% endif %}" role="img" aria-label="Background queue {{ background.percent }}% full"><span style="width: {{ background.percent }}%"></span></div>
+
+<h2>Entities per queue</h2>
+<div class="scroll">
+  <table>
+    <thead><tr><th>Queue</th>{% for status in statuses %}<th class="num">{{ status }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for queue, counts in queues %}
+      <tr><th scope="row">{{ queue }}</th>{% for status, count in counts %}<td class="num{% if count %} {{ status }}{% endif %}">{{ count }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Jobs</h2>
+<div class="scroll">
+  <table>
+    <thead><tr><th>Job</th><th class="num">Queued</th><th class="num">Processing</th><th class="num">Ready</th><th class="num">Batches / concurrency</th><th class="num">Version</th></tr></thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr><th scope="row">{{ job.name }}</th><td class="num">{{ job.queued }}</td><td class="num">{{ job.processing }}</td><td class="num">{{ job.ready }}</td><td class="num">{{ job.running_batches }} / {{ job.concurrency }}</td><td class="num">{{ job.version }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Write-back</h2>
+<dl>
+  <dt>Oldest ready</dt>
+  <dd>{% if oldest_ready_at %}<span{% if ready_overdue %} class="alert"{% endif %}>{{ oldest_ready_at|timesince }}</span> <span class="muted">(fails after {{ ready_max_age_hours }} hours)</span>{% else %}<span class="muted">No entity is waiting for its write-back</span>{% endif %}</dd>
+  <dt>Last flush</dt>
+  <dd>{% if last_flush %}{{ last_flush.at|date:"Y-m-d H:i:s T" }} ({{ last_flush.at|timesince }} ago): {{ last_flush.outcome }}, {{ last_flush.written }} written{% else %}<span class="muted">No flush recorded</span>{% endif %}</dd>
+</dl>
+
+<h2>Storage</h2>
+<div class="scroll">
+  <table>
+    <thead><tr><th>Table</th><th class="num">Size</th><th class="num">Rows (estimate)</th></tr></thead>
+    <tbody>
+      {% for table in tables %}
+      <tr><td>{{ table.name }}</td><td class="num">{{ table.size|filesizeformat }}</td><td class="num">{{ table.rows }}</td></tr>
+      {% endfor %}
+      <tr><th scope="row">Database</th><td class="num">{{ database_size|filesizeformat }}</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

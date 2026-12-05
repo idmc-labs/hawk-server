@@ -5,6 +5,7 @@ import typing
 from unittest import mock
 
 import pytest
+import yaml
 from django.conf import settings
 from django.core.management import call_command
 from django.utils import autoreload
@@ -121,6 +122,17 @@ def test_stop_worker_terminates_then_kills() -> None:
         mock.call(signal.SIGTERM, signal.SIG_IGN),
         mock.call(signal.SIGINT, signal.SIG_IGN),
     ]
+
+
+def test_a_stopping_jobs_worker_gets_the_grace_period_of_a_batch() -> None:
+    compose = yaml.safe_load((settings.BASE_DIR / "docker-compose.yml").read_text())
+    # `docker compose stop worker-jobs` kills the container after its stop_grace_period.
+    assert compose["services"]["worker-jobs"]["stop_grace_period"] == "120s"
+    process = mock.Mock(spec=subprocess.Popen)
+    process.poll.return_value = None
+    with mock.patch("signal.signal"):
+        run_celery_dev.stop_worker(process)
+    process.wait.assert_called_once_with(timeout=120)
 
 
 def test_stop_worker_skips_an_exited_worker() -> None:

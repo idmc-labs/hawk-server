@@ -50,6 +50,17 @@ data:
   CELERY_REDIS_URL: "redis://dragonfly.default.svc.cluster.local:6379/1"
   DJANGO_DEBUG: "false"
   DJANGO_TIME_ZONE: "UTC"
+  HAWK_BACKGROUND_QUEUE_LIMIT: "5000"
+  HAWK_CACHE_TTL_DAYS: "30"
+  HAWK_HELIX_WRITER: "fake"
+  HAWK_MAX_CLAIM_ATTEMPTS: "3"
+  HAWK_MOCK_DELAY_SECONDS: "0"
+  HAWK_MOCK_FAILURE_RATE: "0"
+  HAWK_PUBLIC_URL: "https://hawk.example.com"
+  HAWK_READY_MAX_AGE_HOURS: "24"
+  HAWK_WRITEBACK_INTERVAL_MINUTES: "5"
+  HAWK_WRITEBACK_MAX_ATTEMPTS: "5"
+  HAWK_WRITEBACK_MAX_ENTITIES: "2000"
   POSTGRES_SSLMODE: "require"
   SENTRY_TRACES_SAMPLE_RATE: "0.1"
 
@@ -98,7 +109,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: api
@@ -187,7 +198,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: worker-addon
@@ -270,7 +281,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: worker
@@ -334,6 +345,98 @@ spec:
             - mountPath: /var/run/celery
               name: celery-heartbeat
 
+
+---
+# Source: hawk-helm/charts/app/templates/worker/deployment.yaml
+# Queue: jobs
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hawk-worker-jobs
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
+    reloader.stakater.com/auto: "true"
+  labels:
+    app: hawk
+    component: worker
+    queue: jobs
+    environment: PROD
+    release: release-name
+spec:
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: hawk
+      component: worker
+      queue: jobs
+  template:
+    metadata:
+      annotations:
+        checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
+      labels:
+        app: hawk
+        component: worker
+        queue: jobs
+    spec:
+      volumes:
+        - emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+          name: celery-heartbeat
+      serviceAccountName: hawk
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: worker
+          command:
+            - celery
+            - -A
+            - main
+            - worker
+            - -l
+            - INFO
+            - -Q
+            - jobs
+            - --concurrency
+            - "2"
+          image: "SET-BY-CICD-IMAGE:SET-BY-CICD-TAG"
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 6
+            periodSeconds: 20
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command:
+              - banjo-celery-probe
+            failureThreshold: 30
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          envFrom:
+            - secretRef:
+                name: hawk-secret
+            - secretRef:
+                name: extra-secrets
+            - configMapRef:
+                name: hawk-env-name
+          env:
+            - name: DJANGO_APP_TYPE
+              value: "worker"
+            
+            - name: BANJO_CELERY_HEARTBEAT_FILE
+              value: "/var/run/celery/worker_heartbeat"
+          volumeMounts:
+            - mountPath: /var/run/celery
+              name: celery-heartbeat
+
 ---
 # Source: hawk-helm/charts/app/templates/hooks/job.yaml
 # Hook: collect-static
@@ -356,7 +459,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -414,7 +517,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -471,7 +574,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: 31687e7b0e7356466068b9fc29727d770f5fbaa5ec76b93c586f1b6b78575ffb
-        checksum/configmap: 2be43bfab414a005f0ef37858d7910be6f08ce78255d2753077244e0a78e20e7
+        checksum/configmap: 4ec8e5eecafc0858cbd7c4fee01b1ac0f4b4c00149da7facba4e55264ddd11b2
       labels:
         app: hawk
         component: hook
@@ -596,6 +699,9 @@ spec:
   - remoteRef:
       key: /hawk/prod/AWS_S3_STATIC_BUCKET_NAME
     secretKey: AWS_S3_STATIC_BUCKET_NAME
+  - remoteRef:
+      key: /hawk/prod/HELIX_PASSWORD
+    secretKey: HELIX_PASSWORD
   - remoteRef:
       key: rds!db-00000000-0000-0000-0000-000000000000
       property: username

@@ -1,0 +1,30 @@
+{% extends "runs/base.html" %}
+{% block title %}Runs{% endblock %}
+{% block content %}
+<h1>Runs</h1>
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Run</th><th>Job</th><th>Queue</th><th>Created</th><th>API client</th>
+        {% for status in statuses %}<th class="num">{{ status }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for run, counts in rows %}
+      <tr>
+        <td><a href="{% url 'runs:run-detail' run.public_id %}">{{ run.public_id|truncatechars:9 }}</a></td>
+        <td>{{ run.job }}</td>
+        <td>{{ run.get_queue_display }}</td>
+        <td>{{ run.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ run.api_client.name }}</td>
+        {% for status, count in counts %}<td class="num{% if count %} {{ status }}{% endif %}">{{ count }}</td>{% endfor %}
+      </tr>
+      {% empty %}
+      <tr><td colspan="11" class="muted">No runs yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "runs/pager.html" %}
+{% endblock %}

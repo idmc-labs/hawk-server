@@ -5,7 +5,8 @@
 # The AWS deploy repo sets api.ingress.host, env.AWS_S3_REGION_NAME,
 # extraManifests.dragonfly.spec.snapshot.dir and the ExternalSecret
 # extraManifests.extra-secrets that fills the extraSecretsName Secret (POSTGRES_*,
-# DJANGO_SECRET_KEY, SENTRY_DSN, bucket names); tests/aws.yaml has an example of
+# DJANGO_SECRET_KEY, SENTRY_DSN, bucket names, HELIX_PASSWORD with the pyhelix
+# writer); tests/aws.yaml has an example of
 # each. Deploy values set map keys and scalars only: a list (spec.args, spec.env)
 # replaces the whole list.
 app:

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Hawk{% endblock %} · Hawk</title>
+  <style>
+    :root {
+      --bg: #f7f7f5; --surface: #fff; --text: #1d1f21; --muted: #5f6368; --line: #dcdcd7; --accent: #1f5f99;
+      --queued: #6b5b00; --processing: #1f5f99; --ready: #2d6a2d; --sent: #3c3c3c; --failed: #a1261f; --superseded: #7a7a7a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #17181a; --surface: #1f2124; --text: #e6e6e3; --muted: #a3a6aa; --line: #34373b; --accent: #7fb4e6;
+        --queued: #d9c35c; --processing: #7fb4e6; --ready: #7cc07c; --sent: #c8c8c8; --failed: #f08a82; --superseded: #8d8d8d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+    header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: baseline; padding: .75rem 1rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+    header strong { font-size: 1.05rem; }
+    header nav { display: flex; gap: 1rem; }
+    main { padding: 1rem; max-width: 80rem; margin: 0 auto; }
+    a { color: var(--accent); }
+    h1 { font-size: 1.35rem; margin: .25rem 0 1rem; }
+    h2 { font-size: 1.1rem; margin: 1.75rem 0 .5rem; }
+    .scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+    thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+    td.wrap { white-space: normal; min-width: 14rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .queued { color: var(--queued); } .processing { color: var(--processing); } .ready { color: var(--ready); }
+    .sent { color: var(--sent); } .failed { color: var(--failed); font-weight: 600; } .superseded { color: var(--superseded); }
+    .muted { color: var(--muted); }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+    .filters a { padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; background: var(--surface); }
+    .filters a[aria-current] { border-color: var(--accent); font-weight: 600; }
+    .pager { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
+    .bar { height: .75rem; background: var(--line); border-radius: 999px; overflow: hidden; max-width: 32rem; }
+    .bar span { display: block; height: 100%; background: var(--accent); }
+    .bar.full span { background: var(--failed); }
+    .alert { color: var(--failed); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Hawk</strong>
+    <nav><a href="{% url 'runs:run-list' %}">Runs</a><a href="{% url 'runs:status' %}">Status</a><a href="{% url 'admin:index' %}">Admin</a></nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

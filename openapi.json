@@ -1,0 +1,795 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hawk API",
+    "version": "1",
+    "description": "Machine API of the Hawk processing service. Bearer token of an ApiClient."
+  },
+  "paths": {
+    "/api/v1/jobs/": {
+      "get": {
+        "operationId": "list_jobs",
+        "summary": "Job versions by trigger action",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JobVersion"
+                  },
+                  "title": "Response",
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "description": "Output version of each job, keyed by its Helix trigger action.",
+        "tags": [
+          "jobs"
+        ],
+        "security": [
+          {
+            "ApiTokenAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/fill-pcode/": {
+      "post": {
+        "operationId": "push_fill_pcode",
+        "summary": "Queue entities for fill_pcode",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "description": "Queue Figure location entities for fill_pcode. At most 1000 entities; queues: background (default background). 429 when the background queue is full; nothing is queued then.",
+        "tags": [
+          "push"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillPcodePushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ApiTokenAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/fill-event-narrative/": {
+      "post": {
+        "operationId": "push_fill_event_narrative",
+        "summary": "Queue entities for fill_event_narrative",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "description": "Queue Event entities for fill_event_narrative. At most 100 entities; queues: background (default background). 429 when the background queue is full; nothing is queued then.",
+        "tags": [
+          "push"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillEventNarrativePushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ApiTokenAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/fill-public-figure-analysis/": {
+      "post": {
+        "operationId": "push_fill_public_figure_analysis",
+        "summary": "Queue entities for fill_public_figure_analysis",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrors"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        },
+        "description": "Queue Report entities for fill_public_figure_analysis. At most 100 entities; queues: priority (default priority). 429 when the background queue is full; nothing is queued then.",
+        "tags": [
+          "push"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillPublicFigureAnalysisPushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "ApiTokenAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "JobVersion": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "JobVersion",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "description": "400 (body is not JSON), 401 (missing or unknown bearer token) and 429 (background queue full).",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "PushAccepted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_url": {
+            "description": "Absolute URL of the run page",
+            "title": "Run Url",
+            "type": "string"
+          },
+          "accepted": {
+            "description": "Entities queued",
+            "title": "Accepted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "run_url",
+          "accepted"
+        ],
+        "title": "PushAccepted",
+        "type": "object"
+      },
+      "ValidationErrorItem": {
+        "description": "One pydantic validation error.",
+        "properties": {
+          "type": {
+            "description": "pydantic error type, for example `missing` or `too_short`",
+            "title": "Type",
+            "type": "string"
+          },
+          "loc": {
+            "description": "Path to the invalid value, starting with `body`",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Error parameters, when the type has any",
+            "title": "Ctx"
+          }
+        },
+        "required": [
+          "type",
+          "loc",
+          "msg"
+        ],
+        "title": "ValidationErrorItem",
+        "type": "object"
+      },
+      "ValidationErrors": {
+        "description": "422: the request body does not match the route's schema.",
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationErrorItem"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ValidationErrors",
+        "type": "object"
+      },
+      "FillPcodeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "maximum": 90,
+            "minimum": -90,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180,
+            "minimum": -180,
+            "title": "Lon",
+            "type": "number"
+          },
+          "country_code": {
+            "description": "ISO3 code of the figure's country",
+            "maxLength": 3,
+            "minLength": 2,
+            "title": "Country Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "country_code"
+        ],
+        "title": "FillPcodeInput",
+        "type": "object"
+      },
+      "FillPcodePreconditions": {
+        "additionalProperties": false,
+        "properties": {
+          "hawk_hash": {
+            "title": "Hawk Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hawk_hash"
+        ],
+        "title": "FillPcodePreconditions",
+        "type": "object"
+      },
+      "FillPcodePushEntity": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Helix id of the entity",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "preconditions": {
+            "$ref": "#/components/schemas/FillPcodePreconditions"
+          },
+          "input": {
+            "$ref": "#/components/schemas/FillPcodeInput"
+          }
+        },
+        "required": [
+          "id",
+          "preconditions",
+          "input"
+        ],
+        "title": "FillPcodePushEntity",
+        "type": "object"
+      },
+      "FillPcodePushRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "queue": {
+            "const": "background",
+            "default": "background",
+            "title": "Queue",
+            "type": "string"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/FillPcodePushEntity"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Entities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "title": "FillPcodePushRequest",
+        "type": "object"
+      },
+      "FillEventNarrativeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "countries": {
+            "description": "ISO3 codes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Countries",
+            "type": "array"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "event_narrative": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Narrative"
+          }
+        },
+        "required": [
+          "name",
+          "start_date",
+          "end_date",
+          "countries",
+          "cause"
+        ],
+        "title": "FillEventNarrativeInput",
+        "type": "object"
+      },
+      "FillEventNarrativePreconditions": {
+        "additionalProperties": false,
+        "properties": {
+          "hawk_hash": {
+            "title": "Hawk Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hawk_hash"
+        ],
+        "title": "FillEventNarrativePreconditions",
+        "type": "object"
+      },
+      "FillEventNarrativePushEntity": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Helix id of the entity",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "preconditions": {
+            "$ref": "#/components/schemas/FillEventNarrativePreconditions"
+          },
+          "input": {
+            "$ref": "#/components/schemas/FillEventNarrativeInput"
+          }
+        },
+        "required": [
+          "id",
+          "preconditions",
+          "input"
+        ],
+        "title": "FillEventNarrativePushEntity",
+        "type": "object"
+      },
+      "FillEventNarrativePushRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "queue": {
+            "const": "background",
+            "default": "background",
+            "title": "Queue",
+            "type": "string"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/FillEventNarrativePushEntity"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Entities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "title": "FillEventNarrativePushRequest",
+        "type": "object"
+      },
+      "FillPublicFigureAnalysisInput": {
+        "additionalProperties": false,
+        "properties": {
+          "iso3": {
+            "title": "Iso3",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "hazard_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hazard Types",
+            "type": "array"
+          },
+          "units": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Units",
+            "type": "array"
+          },
+          "household_size_used": {
+            "title": "Household Size Used",
+            "type": "boolean"
+          },
+          "previous_aggregate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Aggregate"
+          },
+          "current_aggregate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Aggregate"
+          },
+          "expert_analysis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expert Analysis"
+          }
+        },
+        "required": [
+          "iso3",
+          "year",
+          "cause",
+          "category",
+          "sources",
+          "source_types",
+          "hazard_types",
+          "units",
+          "household_size_used"
+        ],
+        "title": "FillPublicFigureAnalysisInput",
+        "type": "object"
+      },
+      "FillPublicFigureAnalysisPreconditions": {
+        "additionalProperties": false,
+        "properties": {
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "unrounded_aggregate": {
+            "title": "Unrounded Aggregate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "modified_at",
+          "unrounded_aggregate"
+        ],
+        "title": "FillPublicFigureAnalysisPreconditions",
+        "type": "object"
+      },
+      "FillPublicFigureAnalysisPushEntity": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Helix id of the entity",
+            "maximum": 2147483647,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "preconditions": {
+            "$ref": "#/components/schemas/FillPublicFigureAnalysisPreconditions"
+          },
+          "input": {
+            "$ref": "#/components/schemas/FillPublicFigureAnalysisInput"
+          }
+        },
+        "required": [
+          "id",
+          "preconditions",
+          "input"
+        ],
+        "title": "FillPublicFigureAnalysisPushEntity",
+        "type": "object"
+      },
+      "FillPublicFigureAnalysisPushRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "queue": {
+            "const": "priority",
+            "default": "priority",
+            "title": "Queue",
+            "type": "string"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/FillPublicFigureAnalysisPushEntity"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Entities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "title": "FillPublicFigureAnalysisPushRequest",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiTokenAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "servers": []
+}

@@ -53,6 +53,26 @@ env = environ.Env(
     AWS_S3_MEDIA_BUCKET_NAME=(str, ""),  # Private; required when AWS_S3_ENABLED
     AWS_S3_STATIC_BUCKET_NAME=(str, ""),  # Public read; required when AWS_S3_ENABLED
     AWS_S3_STATIC_CUSTOM_DOMAIN=(str, ""),  # e.g. a CloudFront host; empty: URLs on the S3 endpoint
+    # Runs
+    HAWK_PUBLIC_URL=(str, ""),  # Base of the run page URLs sent to Helix; empty: APP_DOMAIN
+    HAWK_BACKGROUND_QUEUE_LIMIT=(int, 5000),  # Most queued background entities; a push beyond it gets 429
+    HAWK_CACHE_TTL_DAYS=(int, 30),  # Days a job result stays in the result cache
+    HAWK_MAX_CLAIM_ATTEMPTS=(int, 3),  # Claims of one entity before it fails; each lost claim is a dead worker
+    # Write-back to Helix
+    HAWK_HELIX_WRITER=(str, "fake"),  # fake (records writes in memory, never calls Helix) or pyhelix
+    HELIX_BASE_DOMAIN=(str, ""),  # Helix API base URL, e.g. https://helix-tools-api.idmcdb.org; required for pyhelix
+    HELIX_EMAIL=(str, ""),  # Helix service account; required for pyhelix
+    HELIX_PASSWORD=(str, ""),  # Secret; required for pyhelix
+    HAWK_WRITEBACK_INTERVAL_MINUTES=(int, 5),  # Minutes between background flushes
+    HAWK_WRITEBACK_MAX_ENTITIES=(int, 2000),  # Most entities in one Helix bulk edit
+    HAWK_WRITEBACK_MAX_ATTEMPTS=(
+        int,
+        5,
+    ),  # Write errors before a priority entity fails; tries of one priority write task
+    HAWK_READY_MAX_AGE_HOURS=(int, 24),  # Hours an entity may wait for its write-back before it fails
+    # Jobs (mocked data-team jobs, apps/jobs/mocks/)
+    HAWK_MOCK_DELAY_SECONDS=(float, 0.0),  # sleep per entity
+    HAWK_MOCK_FAILURE_RATE=(float, 0.0),  # 0.0 to 1.0; share of entities that fail, chosen by entity id
 )
 
 DEBUG = env.bool("DJANGO_DEBUG")
@@ -81,11 +101,14 @@ INSTALLED_APPS = [
     "django.contrib.gis",
     # External
     "strawberry_django",
+    "ninja",
     "banjo_utils",
     # Internal
     "apps.common",
     "apps.users",
-    "apps.notes",
+    "apps.api_clients",
+    "apps.jobs",
+    "apps.runs",
 ]
 
 MIDDLEWARE = [
@@ -149,6 +172,7 @@ CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TIMEZONE = env.str("DJANGO_TIME_ZONE")
 CELERY_TASK_DEFAULT_QUEUE = CeleryQueue.default.name
+CELERY_TASK_ROUTES = {"apps.runs.tasks.drain_queue": {"queue": CeleryQueue.jobs.name}}
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER")
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_SOFT_TIME_LIMIT = 30 * 60
@@ -258,6 +282,34 @@ LOGGING = {
     },
 }
 
+# Runs
+HAWK_PUBLIC_URL = (env.str("HAWK_PUBLIC_URL") or env.str("APP_DOMAIN")).rstrip("/")
+HAWK_BACKGROUND_QUEUE_LIMIT = env.int("HAWK_BACKGROUND_QUEUE_LIMIT")
+HAWK_CACHE_TTL_DAYS = env.int("HAWK_CACHE_TTL_DAYS")
+HAWK_MAX_CLAIM_ATTEMPTS = env.int("HAWK_MAX_CLAIM_ATTEMPTS")
+
+# Write-back to Helix
+HAWK_HELIX_WRITER = env.str("HAWK_HELIX_WRITER")
+HELIX_BASE_DOMAIN = env.str("HELIX_BASE_DOMAIN")
+HELIX_EMAIL = env.str("HELIX_EMAIL")
+HELIX_PASSWORD = env.str("HELIX_PASSWORD")
+if HAWK_HELIX_WRITER not in ("fake", "pyhelix"):
+    raise ImproperlyConfigured("HAWK_HELIX_WRITER must be fake or pyhelix")
+if HAWK_HELIX_WRITER == "pyhelix":
+    for name in ("HELIX_BASE_DOMAIN", "HELIX_EMAIL", "HELIX_PASSWORD"):
+        if not env.str(name):
+            raise ImproperlyConfigured(f"{name} is required when HAWK_HELIX_WRITER is pyhelix")
+HAWK_WRITEBACK_INTERVAL_MINUTES = env.int("HAWK_WRITEBACK_INTERVAL_MINUTES")
+HAWK_WRITEBACK_MAX_ENTITIES = env.int("HAWK_WRITEBACK_MAX_ENTITIES")
+HAWK_WRITEBACK_MAX_ATTEMPTS = env.int("HAWK_WRITEBACK_MAX_ATTEMPTS")
+HAWK_READY_MAX_AGE_HOURS = env.int("HAWK_READY_MAX_AGE_HOURS")
+
+# Jobs
+HAWK_MOCK_DELAY_SECONDS = env.float("HAWK_MOCK_DELAY_SECONDS")
+HAWK_MOCK_FAILURE_RATE = env.float("HAWK_MOCK_FAILURE_RATE")
+if not 0 <= HAWK_MOCK_FAILURE_RATE <= 1:
+    raise ImproperlyConfigured("HAWK_MOCK_FAILURE_RATE must be between 0 and 1")
+
 # Sentry: one init for web, worker and beat, which all load this module.
 SENTRY_ENABLED = init_sentry(
     dsn=env.str("SENTRY_DSN"),
@@ -269,6 +321,6 @@ SENTRY_ENABLED = init_sentry(
     cron_monitor_configs=SENTRY_MONITOR_CONFIGS,
 )
 
-# Django classes that django-stubs types as generic (`admin.ModelAdmin[Note]` and others)
+# Django classes that django-stubs types as generic (`admin.ModelAdmin[ApiClient]` and others)
 # accept type arguments at runtime.
 django_stubs_ext.monkeypatch()
