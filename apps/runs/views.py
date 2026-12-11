@@ -2,12 +2,14 @@
 
 import datetime as dt
 import typing
+from urllib.parse import urlencode
 
+from django import forms
 from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.paginator import Paginator
 from django.db import connection
-from django.db.models import Count, IntegerField, Min, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, IntegerField, Min, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
@@ -20,7 +22,7 @@ from apps.runs.models import EntityRequestCount, JobResultCache, Run, RunEntity
 if typing.TYPE_CHECKING:
     import uuid
 
-    from django.db.models import Model
+    from django.db.models import Model, QuerySet
     from django.http import HttpRequest, HttpResponse
 
 RUNS_PER_PAGE = 50
@@ -29,25 +31,77 @@ STATUSES = RunEntity.Status.values
 STORAGE_MODELS: tuple[type[Model], ...] = (Run, RunEntity, JobResultCache, EntityRequestCount, ApiClient)
 
 
+class HelixIdForm(forms.Form):
+    helix_id = forms.IntegerField(label="Helix id", required=False, min_value=1, max_value=2**31 - 1)
+
+
+class RunSearchForm(HelixIdForm):
+    job = forms.ChoiceField(
+        label="Job",
+        required=False,
+        choices=[("", "Any job"), *((job.name, job.name) for job in JOBS)],
+    )
+
+
+def _filters(form: forms.Form) -> tuple[dict[str, typing.Any], list[str]]:
+    """The valid, non-empty filters of a bound `form`, and one message per invalid field, which is ignored."""
+    form.is_valid()
+    filters = {name: value for name, value in form.cleaned_data.items() if value not in (None, "")}
+    notices = [
+        f"{form.fields[name].label}: {' '.join(str(error) for error in errors)} The filter is ignored."
+        for name, errors in form.errors.items()
+    ]
+    return filters, notices
+
+
 def _status_counts(prefix: str = "") -> dict[str, Count]:
     """One `Count` annotation per status, named after it, over the rows `prefix` (a relation path) leads to."""
     field = f"{prefix}pk" if prefix else "pk"
     return {status: Count(field, filter=Q(**{f"{prefix}status": status})) for status in STATUSES}
 
 
+def _counts_by_status(run_entities: QuerySet[RunEntity]) -> dict[str, int]:
+    return dict(run_entities.values("status").annotate(count=Count("pk")).values_list("status", "count"))
+
+
 @staff_member_required
 def run_list(request: HttpRequest) -> HttpResponse:
+    """Runs, newest first. `job` keeps that job's runs, `helix_id` the runs with that entity id, of any entity type."""
+    form = RunSearchForm(request.GET)
+    filters, notices = _filters(form)
     runs = Run.objects.select_related("api_client").annotate(**_status_counts("entities__")).order_by("-created_at", "-pk")
+    if "job" in filters:
+        runs = runs.filter(job=filters["job"])
+    if "helix_id" in filters:
+        runs = runs.filter(Exists(RunEntity.objects.filter(run=OuterRef("pk"), entity_id=filters["helix_id"])))
     page = Paginator(runs, RUNS_PER_PAGE).get_page(request.GET.get("page"))
     rows = [(run, [(status, getattr(run, status)) for status in STATUSES]) for run in page]
-    return render(request, "runs/run_list.html", {"page": page, "rows": rows, "statuses": STATUSES})
+    return render(
+        request,
+        "runs/run_list.html",
+        {
+            "form": form,
+            "notices": notices,
+            "filtered": bool(filters),
+            "entity_query": urlencode({"helix_id": filters["helix_id"]}) if "helix_id" in filters else "",
+            "page_query": urlencode(filters),
+            "page": page,
+            "rows": rows,
+            "statuses": STATUSES,
+        },
+    )
 
 
 @staff_member_required
 def run_detail(request: HttpRequest, public_id: uuid.UUID) -> HttpResponse:
+    """One run's entities. `status` keeps the entities in that status, `helix_id` the entity with that id."""
     run = get_object_or_404(Run.objects.select_related("api_client"), public_id=public_id)
+    filters, notices = _filters(HelixIdForm(request.GET))
     run_entities = RunEntity.objects.filter(run=run)
-    counts = dict(run_entities.values("status").annotate(count=Count("pk")).values_list("status", "count"))
+    run_counts = _counts_by_status(run_entities)
+    if "helix_id" in filters:
+        run_entities = run_entities.filter(entity_id=filters["helix_id"])
+    counts = _counts_by_status(run_entities) if filters else run_counts
     status = request.GET.get("status", "")
     entities = (
         run_entities.select_related("superseded_by__run")
@@ -72,8 +126,13 @@ def run_detail(request: HttpRequest, public_id: uuid.UUID) -> HttpResponse:
         "runs/run_detail.html",
         {
             "run": run,
-            "counts": [(name, counts.get(name, 0)) for name in STATUSES],
+            "notices": notices,
+            "helix_id": filters.get("helix_id"),
+            "all_query": urlencode(filters),
+            "run_counts": [(name, run_counts.get(name, 0)) for name in STATUSES],
+            "counts": [(name, counts.get(name, 0), urlencode({**filters, "status": name})) for name in STATUSES],
             "status": status,
+            "page_query": urlencode({**filters, "status": status} if status else filters),
             "page": page,
         },
     )

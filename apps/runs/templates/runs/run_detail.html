@@ -9,12 +9,15 @@
   <dt>API client</dt><dd>{{ run.api_client.name }}</dd>
   <dt>Accepted</dt><dd>{{ run.accepted }}</dd>
   <dt>Entities</dt>
-  <dd>{% for name, count in counts %}{% if count %}<span class="{{ name }}">{{ count }} {{ name }}</span>{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</dd>
+  <dd>{% for name, count in run_counts %}{% if count %}<span class="{{ name }}">{{ count }} {{ name }}</span>{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</dd>
 </dl>
 
+{% for notice in notices %}<p class="alert" role="alert">{{ notice }}</p>{% endfor %}
+{% if helix_id %}<p>Entity {{ helix_id }} only. <a href="?">Show all entities</a></p>{% endif %}
+
 <nav class="filters" aria-label="Filter by status">
-  <a href="?"{% if not status %} aria-current="true"{% endif %}>All</a>
-  {% for name, count in counts %}<a href="?status={{ name }}"{% if status == name %} aria-current="true"{% endif %}>{{ name }} ({{ count }})</a>{% endfor %}
+  <a href="?{{ all_query }}"{% if not status %} aria-current="true"{% endif %}>All</a>
+  {% for name, count, query in counts %}<a href="?{{ query }}"{% if status == name %} aria-current="true"{% endif %}>{{ name }} ({{ count }})</a>{% endfor %}
 </nav>
 
 <div class="scroll">

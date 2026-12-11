@@ -78,8 +78,8 @@ class RunPagesTest(PagesTestCase):
 
         response = self.client.get("/runs/")
 
-        content = response.content.decode()
-        assert content.index("fill_public_figure_analysis") < content.index("fill_pcode")  # newest first
+        table = response.content.decode().split("<tbody>")[1]
+        assert table.index("fill_public_figure_analysis") < table.index("fill_pcode")  # newest first
         self.assertContains(response, f'href="/runs/{run.public_id}/"')
         self.assertContains(response, "helix")
         self.assertContains(response, '<td class="num queued">2</td>', html=False)
@@ -126,6 +126,87 @@ class RunPagesTest(PagesTestCase):
         self.assertContains(response, "Figure location 2")
         self.assertNotContains(response, "Figure location 1")
         assert self.client.get(f"/runs/{run.public_id}/?status=bogus").status_code == 200
+
+
+class FindByHelixIdTest(PagesTestCase):
+    @typing.override
+    def setUp(self) -> None:
+        self.client.force_login(self.staff)
+        self.pcode = push(self.api_client, FILL_PCODE, 5, 6)
+        self.narrative = push(self.api_client, FILL_EVENT_NARRATIVE, 5)
+        self.other = push(self.api_client, FILL_PCODE, 7)
+
+    def run_links(self, path: str) -> list[str]:
+        return re.findall(r'href="/runs/([0-9a-f-]{36})/', self.client.get(path).content.decode())
+
+    def test_run_list_has_a_search_form(self) -> None:
+        response = self.client.get("/runs/")
+
+        self.assertContains(response, '<input type="number" name="helix_id"', html=False)
+        self.assertContains(response, '<select name="job"', html=False)
+        for job in (FILL_PCODE, FILL_EVENT_NARRATIVE, FILL_PUBLIC_FIGURE_ANALYSIS):
+            self.assertContains(response, f'<option value="{job.name}">{job.name}</option>', html=True)
+        self.assertContains(response, "A Helix id matches any entity type; pick a job to narrow it.")
+
+    def test_run_list_shows_only_runs_with_the_helix_id(self) -> None:
+        assert self.run_links("/runs/?helix_id=5") == [str(self.narrative.public_id), str(self.pcode.public_id)]
+
+    def test_runs_link_to_the_entity_with_the_helix_id(self) -> None:
+        response = self.client.get("/runs/?helix_id=7")
+
+        self.assertContains(response, f'href="/runs/{self.other.public_id}/?helix_id=7"', html=False)
+
+    def test_a_job_narrows_the_runs(self) -> None:
+        assert self.run_links("/runs/?helix_id=5&job=fill_pcode") == [str(self.pcode.public_id)]
+        assert self.run_links("/runs/?job=fill_event_narrative") == [str(self.narrative.public_id)]
+
+    def test_no_run_with_the_helix_id(self) -> None:
+        response = self.client.get("/runs/?helix_id=99")
+
+        assert self.run_links("/runs/?helix_id=99") == []
+        self.assertContains(response, "No runs match.")
+
+    def test_an_invalid_filter_is_ignored_with_a_message(self) -> None:
+        for query in ("helix_id=abc", "helix_id=2147483648", "helix_id=0", "job=bogus"):
+            with self.subTest(query=query):
+                response = self.client.get(f"/runs/?{query}")
+
+                assert response.status_code == 200
+                assert len(self.run_links(f"/runs/?{query}")) == 3
+                self.assertContains(response, "filter is ignored")
+
+    def test_paging_keeps_the_filter(self) -> None:
+        for _ in range(50):
+            push(self.api_client, FILL_PCODE, 5)
+
+        response = self.client.get("/runs/?helix_id=5&job=fill_pcode")
+
+        self.assertContains(response, 'href="?helix_id=5&amp;job=fill_pcode&amp;page=2"', html=False)
+        assert len(self.run_links("/runs/?helix_id=5&job=fill_pcode&page=2")) == 1
+
+    def test_run_page_shows_only_the_entity_with_the_helix_id(self) -> None:
+        response = self.client.get(f"/runs/{self.pcode.public_id}/?helix_id=6")
+
+        self.assertContains(response, "Figure location 6")
+        self.assertNotContains(response, "Figure location 5")
+        self.assertContains(response, '<span class="queued">2 queued</span>', html=False)  # the whole run
+        self.assertContains(response, '<a href="?helix_id=6&amp;status=queued">queued (1)</a>', html=False)
+
+    def test_run_page_ignores_an_invalid_helix_id_with_a_message(self) -> None:
+        response = self.client.get(f"/runs/{self.pcode.public_id}/?helix_id=abc")
+
+        assert response.status_code == 200
+        self.assertContains(response, "Figure location 5")
+        self.assertContains(response, "Figure location 6")
+        self.assertContains(response, "filter is ignored")
+
+    def test_filtered_pages_need_a_staff_login(self) -> None:
+        self.client.logout()
+        for path in ("/runs/?helix_id=5", f"/runs/{self.pcode.public_id}/?helix_id=5"):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                assert response.status_code == 302
+                assert response["Location"].startswith("/admin/login/")
 
 
 @override_settings(HAWK_BACKGROUND_QUEUE_LIMIT=10, HAWK_READY_MAX_AGE_HOURS=24)
