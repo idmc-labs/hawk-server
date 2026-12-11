@@ -16,7 +16,7 @@ import typing
 
 import httpx
 
-from apps.helix.writer import HelixBusyError, HelixWriteError, WriteEntity
+from apps.helix.writer import HelixBusyError, HelixTooLargeError, HelixWriteError, WriteEntity, encode_line
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ mutation hawkTriggerHulkBulkEdit($data: HulkBulkEditInputType!) {
 _AUTH_ERROR_MESSAGE = "You do not have permission to perform this action"
 # Part of Helix's error when another HULK import is pending or in progress.
 _BUSY_MESSAGE = "already pending or in progress"
+# Named in Helix's error when the edit file is over its size limit.
+_TOO_LARGE_MESSAGE = "HULK_BULK_EDIT_MAX_BYTES"
 
 TIMEOUT = httpx.Timeout(10.0, read=120.0)
 
@@ -101,11 +103,11 @@ class PyhelixHelixWriter:
             "query": BULK_EDIT_MUTATION,
             "variables": {"data": {"name": name, "triggerAction": trigger_action.upper(), "editFile": None}},
         }
-        edit_file = "".join(json.dumps(entity, separators=(",", ":")) + "\n" for entity in entities)
+        edit_file = b"".join(encode_line(entity) for entity in entities)
         body = self._body(
             self._send(
                 data={"operations": json.dumps(operations), "map": json.dumps({"0": ["variables.data.editFile"]})},
-                files={"0": (f"{name}.jsonl", edit_file.encode(), "application/x-jsonlines")},
+                files={"0": (f"{name}.jsonl", edit_file, "application/x-jsonlines")},
             ),
         )
         result = _get(body, "data", "triggerHulkBulkEdit")
@@ -115,6 +117,8 @@ class PyhelixHelixWriter:
             errors = json.dumps(result.get("errors"))
             if _BUSY_MESSAGE in errors:
                 raise HelixBusyError(errors)
+            if _TOO_LARGE_MESSAGE in errors:
+                raise HelixTooLargeError(errors)
             raise HelixWriteError(f"triggerHulkBulkEdit rejected: {errors}")
         return _bulk_import_id(_get(result, "result", "id"))
 
@@ -128,9 +132,15 @@ class PyhelixHelixWriter:
 
     @staticmethod
     def _body(response: httpx.Response) -> dict[str, typing.Any]:
-        """The JSON object of a GraphQL response. Auth failures raise _AuthError, anything else HelixWriteError."""
+        """The JSON object of a GraphQL response.
+
+        Auth failures raise _AuthError, HTTP 413 (from Helix or a proxy in front of it)
+        HelixTooLargeError, anything else HelixWriteError.
+        """
         if response.status_code in (401, 403):
             raise _AuthError(f"Helix HTTP {response.status_code}")
+        if response.status_code == httpx.codes.REQUEST_ENTITY_TOO_LARGE:
+            raise HelixTooLargeError(f"Helix HTTP 413: {response.text[:500]!r}")
         if response.status_code >= 400:
             raise HelixWriteError(f"Helix HTTP {response.status_code}: {response.text[:500]!r}")
         try:

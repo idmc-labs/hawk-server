@@ -42,3 +42,19 @@ def test_pyhelix_writer_needs_helix_credentials() -> None:
     assert settings_from_env(HAWK_HELIX_WRITER="pyhelix", **credentials)["HELIX_EMAIL"] == "hawk@example.org"
     with pytest.raises(ImproperlyConfigured, match="HELIX_PASSWORD"):
         settings_from_env(HAWK_HELIX_WRITER="pyhelix", **{**credentials, "HELIX_PASSWORD": ""})
+
+
+def test_writeback_max_bytes_is_within_helix_size_limit() -> None:
+    assert settings_from_env(HAWK_WRITEBACK_MAX_BYTES=None)["HAWK_WRITEBACK_MAX_BYTES"] == 8_000_000
+    assert settings_from_env(HAWK_WRITEBACK_MAX_BYTES="1000")["HAWK_WRITEBACK_MAX_BYTES"] == 1000
+    assert settings_from_env(HAWK_WRITEBACK_MAX_BYTES="10485760")["HAWK_WRITEBACK_MAX_BYTES"] == 10_485_760
+    for value in ("0", "10485761"):
+        with pytest.raises(ImproperlyConfigured, match="HAWK_WRITEBACK_MAX_BYTES"):
+            settings_from_env(HAWK_WRITEBACK_MAX_BYTES=value)
+
+
+def test_writeback_max_entities_is_within_helix_line_limit() -> None:
+    assert settings_from_env(HAWK_WRITEBACK_MAX_ENTITIES="5000")["HAWK_WRITEBACK_MAX_ENTITIES"] == 5000
+    for value in ("5001", "0"):
+        with pytest.raises(ImproperlyConfigured, match="HAWK_WRITEBACK_MAX_ENTITIES"):
+            settings_from_env(HAWK_WRITEBACK_MAX_ENTITIES=value)

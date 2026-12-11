@@ -67,12 +67,19 @@ PRIORITY_RETRY_BASE_SECONDS = 30
 def write_priority(self: Task[..., None], run_entity_ids: list[int]) -> None:
     """Write ready priority entities to Helix (apps.runs.writeback.on_priority_ready enqueues it).
 
-    A held write lock, a busy Helix or a write error retries with exponential backoff. After
-    HAWK_WRITEBACK_MAX_ATTEMPTS tries the task stops and leaves the entities still `ready` to the
-    next flush. Only write errors count against the entities (apps.runs.writeback).
+    A write that stops on a Helix refusal after writing at least one chunk enqueues a fresh task
+    for the entities still `ready`, PRIORITY_RETRY_BASE_SECONDS later, so progress never uses up
+    the retries. A held write lock, a busy Helix, a too-large refusal or a write error before any
+    chunk is written retries with exponential backoff. After HAWK_WRITEBACK_MAX_ATTEMPTS tries the
+    task stops and leaves the entities still `ready` to the next flush. Only write errors count
+    against the entities (apps.runs.writeback).
     """
     try:
         writeback.write_priority(run_entity_ids)
+    except writeback.PriorityWriteStoppedError as exc:
+        logger.info("Priority write-back stopped after progress: %s; %s entities left", exc, len(exc.remaining))
+        if exc.remaining:
+            write_priority.apply_async(args=(exc.remaining,), countdown=PRIORITY_RETRY_BASE_SECONDS)
     except (writeback.WriteLockHeldError, HelixWriteError) as exc:
         attempt = self.request.retries + 1
         if attempt >= settings.HAWK_WRITEBACK_MAX_ATTEMPTS:

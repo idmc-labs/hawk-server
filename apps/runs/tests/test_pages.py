@@ -183,6 +183,34 @@ class StatusPageTest(PagesTestCase):
         self.assertContains(response, "3\xa0hours")
         self.assertContains(response, "fails after 24 hours")
 
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=8_000_000)
+    def test_size_cap_configured_or_learned(self) -> None:
+        response = self.client.get("/status/")
+        self.assertContains(
+            response,
+            '<dd>8000000 bytes <span class="muted">(HAWK_WRITEBACK_MAX_BYTES)</span></dd>',
+            html=True,
+        )
+
+        django_cache.set(writeback.LEARNED_MAX_BYTES_CACHE_KEY, 1000)
+        response = self.client.get("/status/")
+        self.assertContains(
+            response,
+            '<dd>1000 bytes <span class="alert">'
+            "(learned from a Helix refusal; HAWK_WRITEBACK_MAX_BYTES is 8000000)</span></dd>",
+            html=True,
+        )
+
+    def test_a_flush_with_rows_failed_as_too_large(self) -> None:
+        run = push(self.api_client, FILL_PCODE, 1)
+        set_status(run, 1, RunEntity.Status.READY, ready_at=timezone.now(), output={"pcode": "P" * 100})
+        with override_settings(HAWK_WRITEBACK_MAX_BYTES=10), self.assertLogs("apps.runs.writeback", "ERROR"):
+            writeback.flush()
+
+        response = self.client.get("/status/")
+
+        self.assertContains(response, "partial: 1 failed as too large, 0 written")
+
     def test_no_ready_rows_and_no_flush_yet(self) -> None:
         response = self.client.get("/status/")
         self.assertContains(response, "No entity is waiting for its write-back")

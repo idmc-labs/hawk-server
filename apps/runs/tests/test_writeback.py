@@ -1,17 +1,19 @@
 import contextlib
 import datetime as dt
 import pickle
+import time
 import typing
 from unittest import mock
 
 import pytest
 from celery.exceptions import Retry
+from django.core.cache import cache as django_cache
 from django.test import override_settings
 from sentry_sdk.integrations.celery import beat as sentry_celery_beat
 
 from apps.api_clients.models import ApiClient
 from apps.helix import fake
-from apps.helix.writer import HelixBusyError, HelixWriteError
+from apps.helix.writer import HelixBusyError, HelixTooLargeError, HelixWriteError
 from apps.jobs.base import JobQueue
 from apps.jobs.fill_event_narrative import FILL_EVENT_NARRATIVE
 from apps.jobs.fill_pcode import FILL_PCODE
@@ -32,6 +34,25 @@ OUTPUTS: dict[str, dict[str, typing.Any]] = {
     FILL_EVENT_NARRATIVE.name: {"event_narrative_hawk": "Floods"},
     FILL_PUBLIC_FIGURE_ANALYSIS.name: {"public_figure_analysis_hawk": "Analysis"},
 }
+# The bulk-edit line of a ready FILL_PCODE row with a one-digit entity id.
+PCODE_LINE = (
+    '{"id":1,"fields":{"pcode":"NPL01","pcode_source":"test","pcode_accuracy":"ADM1",'
+    '"hawk_processing_needed":false,"hawk_version":3},"preconditions":{"hawk_hash":"h1"}}\n'
+)
+PCODE_LINE_BYTES = len(PCODE_LINE.encode())
+# Twenty CJK characters: 60 bytes in UTF-8, 120 as JSON \u escapes, 20 characters.
+NARRATIVE = "洪水" * 10
+NARRATIVE_LINE = (
+    '{"id":1,"fields":{"event_narrative_hawk":"' + NARRATIVE + '",'
+    '"hawk_processing_needed":false,"hawk_version":3},"preconditions":{"hawk_hash":"h1"}}\n'
+)
+NARRATIVE_LINE_BYTES = len(NARRATIVE_LINE.encode())
+# The bulk-edit line of a ready FILL_PUBLIC_FIGURE_ANALYSIS row with a one-digit entity id.
+ANALYSIS_LINE_BYTES = len(
+    b'{"id":1,"fields":{"public_figure_analysis_hawk":"Analysis","hawk_processing_needed":false,"hawk_version":3},'
+    b'"preconditions":{"hawk_hash":"h1"}}\n',
+)
+TOO_LARGE = HelixTooLargeError("Edit file is 10485761 bytes, over the limit of 10485760 bytes (HULK_BULK_EDIT_MAX_BYTES).")
 
 
 class WritebackTestCase(TestCase):
@@ -44,6 +65,8 @@ class WritebackTestCase(TestCase):
     def setUp(self) -> None:
         fake.reset()
         self.addCleanup(fake.reset)
+        django_cache.clear()
+        self.addCleanup(django_cache.clear)
 
     def ready(
         self,
@@ -108,7 +131,7 @@ class BackgroundFlushTest(WritebackTestCase):
             ("fill_pcode", 1, "sent", pcode_write.bulk_import_id, NOW),
             ("fill_pcode", 2, "sent", pcode_write.bulk_import_id, NOW),
         ]
-        assert writeback.last_flush() == {"at": NOW, "outcome": "ok", "written": 3}
+        assert writeback.last_flush() == {"at": NOW, "outcome": "ok", "written": 3, "failed_too_large": 0}
 
     @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=2)
     def test_rows_are_written_in_chunks_oldest_first(self) -> None:
@@ -140,7 +163,7 @@ class BackgroundFlushTest(WritebackTestCase):
 
         assert fake.calls() == []
         assert self.rows("status") == [("fill_pcode", 2, "queued")]
-        assert writeback.last_flush() == {"at": NOW, "outcome": "nothing to write", "written": 0}
+        assert writeback.last_flush() == {"at": NOW, "outcome": "nothing to write", "written": 0, "failed_too_large": 0}
 
     @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=1)
     def test_a_busy_helix_defers_the_rest_of_the_tick(self) -> None:
@@ -157,7 +180,7 @@ class BackgroundFlushTest(WritebackTestCase):
             ("fill_pcode", 2, "ready", None),
             ("fill_pcode", 3, "ready", None),
         ]
-        assert writeback.last_flush() == {"at": NOW, "outcome": "deferred: helix busy", "written": 1}
+        assert writeback.last_flush() == {"at": NOW, "outcome": "deferred: helix busy", "written": 1, "failed_too_large": 0}
 
     def test_a_busy_helix_never_fails_priority_rows(self) -> None:
         self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, queue=JobQueue.PRIORITY)
@@ -167,7 +190,7 @@ class BackgroundFlushTest(WritebackTestCase):
         self.flush()
 
         assert self.rows("status", "write_attempts") == [("fill_public_figure_analysis", 1, "ready", 4)]
-        assert writeback.last_flush() == {"at": NOW, "outcome": "deferred: helix busy", "written": 0}
+        assert writeback.last_flush() == {"at": NOW, "outcome": "deferred: helix busy", "written": 0, "failed_too_large": 0}
 
     def test_a_write_error_stops_the_tick_and_rows_stay_ready(self) -> None:
         self.ready(FILL_PCODE, 1)
@@ -179,7 +202,7 @@ class BackgroundFlushTest(WritebackTestCase):
 
         assert fake.calls() == []
         assert {status for _, _, status in self.rows("status")} == {"ready"}
-        assert writeback.last_flush() == {"at": NOW, "outcome": "error: HTTP 502", "written": 0}
+        assert writeback.last_flush() == {"at": NOW, "outcome": "error: HTTP 502", "written": 0, "failed_too_large": 0}
 
     def test_a_write_error_counts_against_priority_rows_until_they_fail(self) -> None:
         self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, 2, queue=JobQueue.PRIORITY)
@@ -203,7 +226,12 @@ class BackgroundFlushTest(WritebackTestCase):
 
         assert fake.calls() == []
         assert self.rows("status") == [("fill_pcode", 1, "ready")]
-        assert writeback.last_flush() == {"at": NOW, "outcome": "skipped: another write-back holds the lock", "written": 0}
+        assert writeback.last_flush() == {
+            "at": NOW,
+            "outcome": "skipped: another write-back holds the lock",
+            "written": 0,
+            "failed_too_large": 0,
+        }
 
     def test_rows_ready_too_long_fail_with_one_sentry_event(self) -> None:
         self.ready(FILL_PCODE, 1, 2, ready_at=NOW - dt.timedelta(hours=25))
@@ -242,6 +270,255 @@ class BackgroundFlushTest(WritebackTestCase):
         with mock.patch("django.utils.timezone.now", return_value=NOW):
             tasks.flush_writebacks()
         assert len(fake.calls()) == 1
+
+
+class WriteSizeTest(WritebackTestCase):
+    def written_ids(self) -> list[list[int]]:
+        return [[entity["id"] for entity in call.entities] for call in fake.calls()]
+
+    def priority_ids(self, run: Run) -> list[int]:
+        return list(RunEntity.objects.filter(run=run).order_by("entity_id").values_list("pk", flat=True))
+
+    def refuse_size(self, *entity_ids: int) -> None:
+        """Make Helix refuse a flush of `entity_ids` (ready background FILL_PCODE rows) as too large."""
+        self.ready(FILL_PCODE, *entity_ids)
+        with (
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[TOO_LARGE]),
+            self.assertLogs("apps.runs.writeback", "WARNING"),
+        ):
+            self.flush()
+        RunEntity.objects.all().delete()
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=2 * PCODE_LINE_BYTES)
+    def test_rows_are_written_in_chunks_capped_by_bytes(self) -> None:
+        self.ready(FILL_PCODE, 1, 2, 3, 4, 5)
+
+        self.flush()
+
+        assert self.written_ids() == [[1, 2], [3, 4], [5]]
+        assert {status for _, _, status in self.rows("status")} == {"sent"}
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=2 * NARRATIVE_LINE_BYTES)
+    def test_non_ascii_text_is_measured_in_utf8_bytes(self) -> None:
+        self.ready(FILL_EVENT_NARRATIVE, 1, 2, 3)
+        RunEntity.objects.update(output={"event_narrative_hawk": NARRATIVE})
+
+        self.flush()
+
+        assert self.written_ids() == [[1, 2], [3]]
+
+    @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=2)
+    def test_chunks_of_one_job_in_one_tick_get_numbered_names(self) -> None:
+        self.ready(FILL_PCODE, 1, 2, 3)
+        self.ready(FILL_EVENT_NARRATIVE, 4)
+
+        self.flush()
+
+        assert [call.name for call in fake.calls()] == [
+            "hawk:fill_event_narrative:flush:2026-12-04T10:00:00Z",
+            "hawk:fill_pcode:flush:2026-12-04T10:00:00Z:1",
+            "hawk:fill_pcode:flush:2026-12-04T10:00:00Z:2",
+        ]
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=PCODE_LINE_BYTES)
+    def test_a_row_whose_line_is_over_the_cap_fails_and_the_rest_are_written(self) -> None:
+        self.ready(FILL_PCODE, 1, 2, 3)
+        RunEntity.objects.filter(entity_id=2).update(output={**OUTPUTS[FILL_PCODE.name], "pcode": "NPL0123"})
+
+        with self.assertLogs("apps.runs.writeback", "ERROR"):
+            self.flush()
+
+        assert self.written_ids() == [[1], [3]]
+        assert self.rows("status", "failure_reason") == [
+            ("fill_pcode", 1, "sent", ""),
+            (
+                "fill_pcode",
+                2,
+                "failed",
+                f"Bulk-edit line is {PCODE_LINE_BYTES + 2} bytes, over HAWK_WRITEBACK_MAX_BYTES ({PCODE_LINE_BYTES})",
+            ),
+            ("fill_pcode", 3, "sent", ""),
+        ]
+        assert writeback.last_flush() == {
+            "at": NOW,
+            "outcome": "partial: 1 failed as too large",
+            "written": 2,
+            "failed_too_large": 1,
+        }
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=PCODE_LINE_BYTES)
+    def test_rows_over_the_cap_fail_with_one_sentry_event(self) -> None:
+        self.ready(FILL_PCODE, 1, 2, 3)
+        RunEntity.objects.update(output={**OUTPUTS[FILL_PCODE.name], "pcode": "NPL0123"})
+
+        with capture_sentry() as envelopes, self.assertLogs("apps.runs.writeback", "ERROR"):
+            self.flush()
+
+        assert fake.calls() == []
+        events = [item.payload.json or {} for envelope in envelopes for item in envelope.items if item.type == "event"]
+        assert [event["logentry"]["formatted"] for event in events] == [
+            "3 entities failed: too large to write back to Helix",
+        ]
+
+    def test_a_size_refusal_lowers_the_cap_and_defers_the_tick(self) -> None:
+        self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, 2, queue=JobQueue.PRIORITY)
+        self.ready(FILL_PCODE, 3)
+        RunEntity.objects.filter(job=FILL_PUBLIC_FIGURE_ANALYSIS.name).update(write_attempts=4)
+
+        with (
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[TOO_LARGE]) as write,
+            self.assertLogs("apps.runs.writeback", "WARNING"),
+        ):
+            self.flush()
+
+        [call] = write.call_args_list
+        assert [entity["id"] for entity in call.args[2]] == [1, 2]
+        assert self.rows("status", "write_attempts") == [
+            ("fill_pcode", 3, "ready", 0),
+            ("fill_public_figure_analysis", 1, "ready", 4),
+            ("fill_public_figure_analysis", 2, "ready", 4),
+        ]
+        # Half of the refused file of two lines.
+        assert writeback.size_cap() == {"max_bytes": ANALYSIS_LINE_BYTES, "learned": True}
+        assert writeback.last_flush() == {
+            "at": NOW,
+            "outcome": f"deferred: helix refused size, cap lowered to {ANALYSIS_LINE_BYTES} bytes",
+            "written": 0,
+            "failed_too_large": 0,
+        }
+
+    @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=4)
+    def test_the_next_tick_writes_within_the_lowered_cap(self) -> None:
+        self.refuse_size(1, 2, 3, 4)
+        assert writeback.size_cap() == {"max_bytes": 2 * PCODE_LINE_BYTES, "learned": True}
+        self.ready(FILL_PCODE, 5, 6, 7, 8)
+
+        self.flush()
+
+        assert self.written_ids() == [[5, 6], [7, 8]]
+        assert writeback.last_flush() == {"at": NOW, "outcome": "ok", "written": 4, "failed_too_large": 0}
+
+    def test_the_learned_cap_lasts_a_day(self) -> None:
+        self.refuse_size(1, 2)
+        assert writeback.size_cap() == {"max_bytes": PCODE_LINE_BYTES, "learned": True}
+
+        with mock.patch("time.time", return_value=time.time() + 24 * 3600 + 1):
+            assert writeback.size_cap() == {"max_bytes": 8_000_000, "learned": False}
+
+    def test_the_configured_cap_applies_when_it_is_lower(self) -> None:
+        self.refuse_size(1, 2)
+
+        with override_settings(HAWK_WRITEBACK_MAX_BYTES=PCODE_LINE_BYTES - 1):
+            assert writeback.size_cap() == {"max_bytes": PCODE_LINE_BYTES - 1, "learned": False}
+
+    def test_a_row_over_the_learned_cap_is_written_alone(self) -> None:
+        self.refuse_size(1, 2)
+        self.ready(FILL_PCODE, 3, 4, 5)
+        RunEntity.objects.filter(entity_id=4).update(output={**OUTPUTS[FILL_PCODE.name], "pcode": "NPL0123"})
+
+        self.flush()
+
+        assert self.written_ids() == [[3], [4], [5]]
+        assert {status for _, _, status in self.rows("status")} == {"sent"}
+
+    def test_a_single_row_helix_refuses_as_too_large_fails_and_the_flush_goes_on(self) -> None:
+        self.ready(FILL_PCODE, 1, ready_at=NOW - dt.timedelta(minutes=5))
+        self.ready(FILL_EVENT_NARRATIVE, 2)
+
+        with (
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[TOO_LARGE, 41]),
+            self.assertLogs("apps.runs.writeback", "ERROR"),
+        ):
+            self.flush()
+
+        assert self.rows("status", "bulk_import_id", "failure_reason") == [
+            ("fill_event_narrative", 2, "sent", 41, ""),
+            ("fill_pcode", 1, "failed", None, f"Helix refused the row as too large: {TOO_LARGE}"),
+        ]
+        assert writeback.size_cap() == {"max_bytes": 8_000_000, "learned": False}
+        assert writeback.last_flush() == {
+            "at": NOW,
+            "outcome": "partial: 1 failed as too large",
+            "written": 1,
+            "failed_too_large": 1,
+        }
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=2 * PCODE_LINE_BYTES)
+    def test_a_flush_reads_rows_in_small_batches(self) -> None:
+        self.ready(FILL_PCODE, *range(1, 301))
+        loaded: list[int] = []
+        from_db = RunEntity.from_db
+
+        def counting_from_db(*args: typing.Any) -> RunEntity:
+            loaded.append(1)
+            return from_db(*args)
+
+        with (
+            mock.patch.object(RunEntity, "from_db", counting_from_db),
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[41, HelixBusyError("busy")]),
+        ):
+            self.flush()
+
+        assert len(loaded) < 300
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=2 * PCODE_LINE_BYTES)
+    def test_a_priority_write_is_capped_by_bytes(self) -> None:
+        run = self.ready(FILL_PCODE, 1, 2, 3, queue=JobQueue.PRIORITY)
+
+        with mock.patch("django.utils.timezone.now", return_value=NOW):
+            assert writeback.write_priority(self.priority_ids(run)) == 3
+
+        assert self.written_ids() == [[1, 2], [3]]
+        assert [call.name for call in fake.calls()] == [
+            f"hawk:fill_pcode:{run.public_id}:2026-12-04T10:00:00Z:1",
+            f"hawk:fill_pcode:{run.public_id}:2026-12-04T10:00:00Z:2",
+        ]
+
+    def test_a_priority_write_helix_refuses_as_too_large_lowers_the_cap(self) -> None:
+        run = self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, 2, queue=JobQueue.PRIORITY)
+
+        with (
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[TOO_LARGE]),
+            self.assertLogs("apps.runs.writeback", "WARNING"),
+            pytest.raises(HelixTooLargeError),
+        ):
+            writeback.write_priority(self.priority_ids(run))
+
+        assert self.rows("status", "write_attempts") == [
+            ("fill_public_figure_analysis", 1, "ready", 0),
+            ("fill_public_figure_analysis", 2, "ready", 0),
+        ]
+        assert writeback.size_cap()["learned"] is True
+
+    def test_a_single_priority_row_helix_refuses_as_too_large_fails(self) -> None:
+        run = self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, queue=JobQueue.PRIORITY)
+        self.ready(FILL_PCODE, 2, queue=JobQueue.PRIORITY)
+        ids = [*self.priority_ids(run), *RunEntity.objects.filter(job=FILL_PCODE.name).values_list("pk", flat=True)]
+
+        with (
+            mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[TOO_LARGE, 41]),
+            self.assertLogs("apps.runs.writeback", "ERROR"),
+        ):
+            assert writeback.write_priority(ids) == 1
+
+        assert self.rows("status", "failure_reason") == [
+            ("fill_pcode", 2, "sent", ""),
+            ("fill_public_figure_analysis", 1, "failed", f"Helix refused the row as too large: {TOO_LARGE}"),
+        ]
+        assert writeback.size_cap()["learned"] is False
+
+    @override_settings(HAWK_WRITEBACK_MAX_BYTES=PCODE_LINE_BYTES)
+    def test_priority_rows_over_the_cap_fail_with_one_sentry_event(self) -> None:
+        run = self.ready(FILL_PCODE, 1, 2, queue=JobQueue.PRIORITY)
+        RunEntity.objects.update(output={**OUTPUTS[FILL_PCODE.name], "pcode": "NPL0123"})
+
+        with capture_sentry() as envelopes, self.assertLogs("apps.runs.writeback", "ERROR"):
+            writeback.write_priority(self.priority_ids(run))
+
+        events = [item.payload.json or {} for envelope in envelopes for item in envelope.items if item.type == "event"]
+        assert [event["logentry"]["formatted"] for event in events] == [
+            "2 entities failed: too large to write back to Helix",
+        ]
 
 
 class PriorityWriteTest(WritebackTestCase):
@@ -308,6 +585,46 @@ class PriorityWriteTest(WritebackTestCase):
             assert retry.call_args.kwargs["countdown"] == countdown
 
         assert self.rows("status", "write_attempts") == [("fill_public_figure_analysis", 1, "ready", 0)]
+
+    @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=2)
+    def test_a_stop_after_progress_enqueues_a_fresh_write_for_the_rest(self) -> None:
+        run = self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, 2, 3, 4, queue=JobQueue.PRIORITY)
+        ids = self.priority_ids(run)
+
+        for failure in (HelixBusyError("busy"), TOO_LARGE, HelixWriteError("HTTP 502")):
+            RunEntity.objects.filter(run=run).update(status=RunEntity.Status.READY)
+            django_cache.clear()
+            with (
+                self.subTest(failure=failure),
+                mock.patch.object(fake.FakeHelixWriter, "write", side_effect=[41, failure]),
+                mock.patch.object(tasks.write_priority, "apply_async") as apply_async,
+                mock.patch.object(tasks.write_priority, "retry") as retry,
+                self.assertLogs("apps.runs", "INFO"),
+            ):
+                tasks.write_priority.apply(args=(ids,), retries=4)
+
+                retry.assert_not_called()
+                apply_async.assert_called_once_with(args=(ids[2:],), countdown=30)
+
+    @override_settings(HAWK_WRITEBACK_MAX_ENTITIES=1)
+    def test_priority_rows_are_read_again_for_each_chunk(self) -> None:
+        run = self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, 2, queue=JobQueue.PRIORITY)
+        ids = self.priority_ids(run)
+
+        def write_while_a_newer_row_becomes_ready(*_: typing.Any) -> int:
+            self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 2, queue=JobQueue.PRIORITY)
+            return 41
+
+        with mock.patch.object(fake.FakeHelixWriter, "write", side_effect=write_while_a_newer_row_becomes_ready) as write:
+            assert writeback.write_priority(ids) == 1
+
+        [call] = write.call_args_list
+        assert [entity["id"] for entity in call.args[2]] == [1]
+        assert list(RunEntity.objects.order_by("pk").values_list("entity_id", "status")) == [
+            (1, "sent"),
+            (2, "superseded"),
+            (2, "ready"),
+        ]
 
     def test_a_busy_helix_at_the_last_try_leaves_the_rows_ready_for_the_flush(self) -> None:
         run = self.ready(FILL_PUBLIC_FIGURE_ANALYSIS, 1, queue=JobQueue.PRIORITY)

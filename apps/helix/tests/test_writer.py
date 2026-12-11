@@ -8,7 +8,7 @@ from django.test import override_settings
 
 from apps.helix import fake, writer
 from apps.helix.pyhelix_writer import PyhelixHelixWriter
-from apps.helix.writer import HelixBusyError, HelixWriteError, WriteEntity
+from apps.helix.writer import HelixBusyError, HelixTooLargeError, HelixWriteError, WriteEntity, encode_line
 from main.testing import capture_sentry
 
 ENTITIES: list[WriteEntity] = [
@@ -66,7 +66,7 @@ def multipart_parts(request: httpx.Request) -> dict[str, bytes]:
     boundary = request.headers["content-type"].split("boundary=")[1].encode()
     parts: dict[str, bytes] = {}
     for chunk in request.content.split(b"--" + boundary)[1:-1]:
-        headers, _, body = chunk.strip(b"\r\n").partition(b"\r\n\r\n")
+        headers, _, body = chunk.removeprefix(b"\r\n").removesuffix(b"\r\n").partition(b"\r\n\r\n")
         name = headers.split(b'name="')[1].split(b'"')[0].decode()
         parts[name] = body
     return parts
@@ -134,6 +134,37 @@ class TestPyhelixHelixWriter:
         with pytest.raises(HelixBusyError):
             make_writer(helix).write("fill_pcode", "a", ENTITIES)
 
+    def test_a_file_over_helix_size_limit_is_too_large(self) -> None:
+        errors = [
+            {
+                "field": "editFile",
+                "messages": "Edit file is 10485761 bytes, over the limit of 10485760 bytes (HULK_BULK_EDIT_MAX_BYTES).",
+            },
+        ]
+        helix = FakeHelix(edit_response(ok=False, errors=errors))
+
+        with pytest.raises(HelixTooLargeError, match="HULK_BULK_EDIT_MAX_BYTES"):
+            make_writer(helix).write("fill_pcode", "a", ENTITIES)
+
+    def test_a_request_a_proxy_refuses_as_too_large_is_too_large(self) -> None:
+        helix = FakeHelix(httpx.Response(413, text="Request Entity Too Large"))
+
+        with pytest.raises(HelixTooLargeError, match="413"):
+            make_writer(helix).write("fill_pcode", "a", ENTITIES)
+
+    def test_non_ascii_text_is_sent_as_utf8(self) -> None:
+        entity: WriteEntity = {
+            "id": 9,
+            "fields": {"event_narrative_hawk": "Inondations à Gonaïves, 洪水"},
+            "preconditions": {},
+        }
+        helix = FakeHelix(edit_response())
+
+        make_writer(helix).write("fill_event_narrative", "a", [entity])
+
+        line = '{"id":9,"fields":{"event_narrative_hawk":"Inondations à Gonaïves, 洪水"},"preconditions":{}}\n'.encode()
+        assert multipart_parts(helix.requests[1])["0"] == line
+
     @pytest.mark.parametrize(
         "response",
         [
@@ -146,7 +177,7 @@ class TestPyhelixHelixWriter:
     def test_other_failures_are_write_errors(self, response: dict[str, typing.Any] | httpx.Response) -> None:
         with pytest.raises(HelixWriteError) as exc_info:
             make_writer(FakeHelix(response)).write("fill_pcode", "a", ENTITIES)
-        assert not isinstance(exc_info.value, HelixBusyError)
+        assert not isinstance(exc_info.value, (HelixBusyError, HelixTooLargeError))
 
     @pytest.mark.parametrize(
         "response",
@@ -220,6 +251,17 @@ class TestPyhelixHelixWriter:
         )
         with pytest.raises(HelixWriteError, match="refused"):
             helix_writer.write("fill_pcode", "a", ENTITIES)
+
+
+class TestEncodeLine:
+    def test_a_line_is_compact_utf8_json_with_a_newline(self) -> None:
+        entity: WriteEntity = {"id": 9, "fields": {"event_narrative_hawk": "à 洪"}, "preconditions": {"hawk_hash": "h"}}
+
+        line = encode_line(entity)
+
+        assert line == '{"id":9,"fields":{"event_narrative_hawk":"à 洪"},"preconditions":{"hawk_hash":"h"}}\n'.encode()
+        # 83 characters: "à" takes 2 bytes and "洪" 3.
+        assert len(line) == 86
 
 
 class TestFakeHelixWriter:

@@ -64,7 +64,11 @@ env = environ.Env(
     HELIX_EMAIL=(str, ""),  # Helix service account; required for pyhelix
     HELIX_PASSWORD=(str, ""),  # Secret; required for pyhelix
     HAWK_WRITEBACK_INTERVAL_MINUTES=(int, 5),  # Minutes between background flushes
-    HAWK_WRITEBACK_MAX_ENTITIES=(int, 2000),  # Most entities in one Helix bulk edit
+    HAWK_WRITEBACK_MAX_ENTITIES=(
+        int,
+        2000,
+    ),  # Most entities in one Helix bulk edit; 1 to 5000 (HULK_BULK_EDIT_MAX_LINES)
+    HAWK_WRITEBACK_MAX_BYTES=(int, 8_000_000),  # Largest bulk-edit file; 1 to 10485760 (HULK_BULK_EDIT_MAX_BYTES)
     HAWK_WRITEBACK_MAX_ATTEMPTS=(
         int,
         5,
@@ -301,6 +305,15 @@ if HAWK_HELIX_WRITER == "pyhelix":
             raise ImproperlyConfigured(f"{name} is required when HAWK_HELIX_WRITER is pyhelix")
 HAWK_WRITEBACK_INTERVAL_MINUTES = env.int("HAWK_WRITEBACK_INTERVAL_MINUTES")
 HAWK_WRITEBACK_MAX_ENTITIES = env.int("HAWK_WRITEBACK_MAX_ENTITIES")
+# Helix fails a bulk edit of more than HULK_BULK_EDIT_MAX_LINES (5000) lines as a whole, after accepting it.
+if not 1 <= HAWK_WRITEBACK_MAX_ENTITIES <= 5000:
+    raise ImproperlyConfigured("HAWK_WRITEBACK_MAX_ENTITIES must be between 1 and 5000 (Helix's HULK_BULK_EDIT_MAX_LINES)")
+HAWK_WRITEBACK_MAX_BYTES = env.int("HAWK_WRITEBACK_MAX_BYTES")
+# Helix refuses a bulk-edit file over HULK_BULK_EDIT_MAX_BYTES (10485760 by default).
+if not 1 <= HAWK_WRITEBACK_MAX_BYTES <= 10_485_760:
+    raise ImproperlyConfigured(
+        "HAWK_WRITEBACK_MAX_BYTES must be between 1 and 10485760 (Helix's default HULK_BULK_EDIT_MAX_BYTES)",
+    )
 HAWK_WRITEBACK_MAX_ATTEMPTS = env.int("HAWK_WRITEBACK_MAX_ATTEMPTS")
 HAWK_READY_MAX_AGE_HOURS = env.int("HAWK_READY_MAX_AGE_HOURS")
 

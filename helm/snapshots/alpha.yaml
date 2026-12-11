@@ -46,6 +46,7 @@ data:
   HAWK_READY_MAX_AGE_HOURS: "24"
   HAWK_WRITEBACK_INTERVAL_MINUTES: "5"
   HAWK_WRITEBACK_MAX_ATTEMPTS: "5"
+  HAWK_WRITEBACK_MAX_BYTES: "8000000"
   HAWK_WRITEBACK_MAX_ENTITIES: "2000"
   SENTRY_MONITOR_CELERY_BEAT_TASKS: "false"
   SENTRY_TRACES_SAMPLE_RATE: "1.0"
@@ -95,7 +96,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: api
@@ -228,7 +229,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: worker-addon
@@ -355,7 +356,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: worker
@@ -491,7 +492,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: worker
@@ -621,7 +622,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: hook
@@ -723,7 +724,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: hook
@@ -824,7 +825,7 @@ spec:
     metadata:
       annotations:
         checksum/secret: f372b989b887e517cfdb8fb0da52facb93701576bd80e882b08d994059f510c5
-        checksum/configmap: a30753e2b448035cec983218f78fa15c472facfdef45754629b0384dc6db7d25
+        checksum/configmap: 3f47d8262a145279d42f1ed8a572d60bd9390efa6b1f9ebc8604ceaf159bed7c
       labels:
         app: hawk
         component: hook

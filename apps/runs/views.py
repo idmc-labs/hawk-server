@@ -122,6 +122,8 @@ def queue_status(request: HttpRequest) -> HttpResponse:
             and timezone.now() - oldest_ready_at > dt.timedelta(hours=settings.HAWK_READY_MAX_AGE_HOURS),
             "ready_max_age_hours": settings.HAWK_READY_MAX_AGE_HOURS,
             "last_flush": writeback.last_flush(),
+            "size_cap": writeback.size_cap(),
+            "configured_max_bytes": settings.HAWK_WRITEBACK_MAX_BYTES,
         },
     )
 

@@ -37,6 +37,8 @@
   <dd>{% if oldest_ready_at %}<span{% if ready_overdue %} class="alert"{% endif %}>{{ oldest_ready_at|timesince }}</span> <span class="muted">(fails after {{ ready_max_age_hours }} hours)</span>{% else %}<span class="muted">No entity is waiting for its write-back</span>{% endif %}</dd>
   <dt>Last flush</dt>
   <dd>{% if last_flush %}{{ last_flush.at|date:"Y-m-d H:i:s T" }} ({{ last_flush.at|timesince }} ago): {{ last_flush.outcome }}, {{ last_flush.written }} written{% else %}<span class="muted">No flush recorded</span>{% endif %}</dd>
+  <dt>Size cap</dt>
+  <dd>{{ size_cap.max_bytes }} bytes {% if size_cap.learned %}<span class="alert">(learned from a Helix refusal; HAWK_WRITEBACK_MAX_BYTES is {{ configured_max_bytes }})</span>{% else %}<span class="muted">(HAWK_WRITEBACK_MAX_BYTES)</span>{% endif %}</dd>
 </dl>
 
 <h2>Storage</h2>
