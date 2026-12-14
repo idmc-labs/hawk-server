@@ -16,8 +16,9 @@ logger = logging.getLogger(__name__)
 WORKER_COMMAND = (sys.executable, "-m", "celery", "-A", "main", "worker", "-l", "INFO")
 # Project code the reloader watches, besides the modules this process imports.
 WATCHED_DIRS = ("apps", "main")
-# Time a stopping worker gets to finish its tasks before it is killed.
-STOP_TIMEOUT_SECONDS = 10
+# Time a stopping worker gets to finish its tasks before it is killed: one batch of the `jobs`
+# queue. docker-compose.yml gives `worker-jobs` the same stop_grace_period.
+STOP_TIMEOUT_SECONDS = 120
 # Signals that stop the command: `docker compose stop` (SIGTERM) and Ctrl+C (SIGINT).
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 # Exit code of a reloader child that saw a code change and wants a new child.

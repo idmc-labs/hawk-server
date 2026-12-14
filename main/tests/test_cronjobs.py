@@ -7,6 +7,7 @@ from unittest import mock
 import pytest
 from banjo_utils.celery_health.persistent import HeartbeatPersistentScheduler
 from celery.schedules import crontab, schedule
+from celery.schedules import schedule as celery_schedule
 from django.conf import settings
 from kombu import Queue
 from sentry_sdk.integrations.celery import beat as sentry_celery_beat
@@ -51,8 +52,10 @@ TEST_JOB = CronJob(
 TEST_MONITOR_CONFIGS = {TEST_JOB_NAME: TEST_JOB.sentry_config.as_dict()}
 
 
-def _shortest_interval(schedule: crontab) -> timedelta:
+def _shortest_interval(schedule: crontab | celery_schedule) -> timedelta:
     """Shortest time between two runs of `schedule` within WINDOW, or WINDOW when it runs at most once."""
+    if not isinstance(schedule, crontab):
+        return typing.cast("timedelta", schedule.run_every)  # pyright: ignore[reportAttributeAccessIssue]
     # Parsed crontab fields: sets of minutes, hours, weekdays (0 is Sunday), days and months.
     cron: typing.Any = schedule
     start = datetime(2026, 1, 1, tzinfo=UTC)

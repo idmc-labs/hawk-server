@@ -1,15 +1,3 @@
-"""
-Can only be resolved by authenticated users.
-
-When the condition fails, the following can be returned (following this priority):
-1) `OperationInfo`/`OperationMessage` if those types are allowed at the return type
-2) `null` in case the field is not mandatory (e.g. `String` or `[String]`)
-3) An empty list in case the field is a list (e.g. `[String]!`)
-4) An empty `Connection` in case the return type is a relay connection
-2) Otherwise, an error will be raised
-"""
-directive @isAuthenticated repeatable on FIELD_DEFINITION
-
 """Date with time (isoformat)"""
 scalar DateTime
 
@@ -19,40 +7,12 @@ type Mutation {
 
   """End the current Django session."""
   logout: Boolean!
-
-  """Create a note owned by the current user."""
-  createNote(data: NoteCreateInput!): NoteType! @isAuthenticated
-}
-
-input NoteCreateInput {
-  title: String!
-  body: String
-  attachment: Upload
-}
-
-type NoteType {
-  id: ID!
-  title: String!
-  body: String!
-  owner: UserType!
-  createdAt: DateTime!
-
-  """
-  Download URL of the attachment, or null. On S3 a presigned URL that expires.
-  """
-  attachmentUrl: String
 }
 
 type Query {
   """Current session user, or null when not logged in."""
   me: UserMeType
-
-  """Notes owned by the current user."""
-  notes: [NoteType!]! @isAuthenticated
 }
-
-"""Represents a file upload."""
-scalar Upload
 
 """The session user, with the full email and account flags."""
 type UserMeType {
@@ -62,13 +22,4 @@ type UserMeType {
   isStaff: Boolean!
   isSuperuser: Boolean!
   dateJoined: DateTime!
-}
-
-"""A user as other users see them. The email is masked."""
-type UserType {
-  id: ID!
-  displayName: String!
-
-  """Masked email, e.g. `ay*******@t*********.com`."""
-  email: String!
 }

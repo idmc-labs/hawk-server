@@ -4,8 +4,8 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 
 ## Code
 
-- [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` queue in `helm/values.yaml` are placeholders. Set the grace period from hawk's longest job and the concurrency from its CPU and memory use, then regenerate the helm snapshots.
-- [ ] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry in `main/settings.py`, its query and mutation imports in `main/graphql/schema.py`, and the `notes-count` job in `main/cronjobs.py`. Then regenerate `schema.graphql` and the helm snapshots if they change, and run the tests.
+- [ ] Worker sizing: `terminationGracePeriodSeconds: 120` and `--concurrency 2` for the `default` and `jobs` queues in `helm/values.yaml` are placeholders. On SIGTERM a `jobs` worker finishes the batch it is running, so its grace period must cover the slowest job's `batch_size` entities. Set the concurrency from CPU and memory use and from the jobs' `concurrency` (a `jobs` worker slot beyond the sum of the jobs' concurrency stays idle), then regenerate the helm snapshots.
+- [x] When the first own app lands, remove `apps/notes/`: its `INSTALLED_APPS` entry in `main/settings.py`, its query and mutation imports in `main/graphql/schema.py`, and the `notes-count` job in `main/cronjobs.py`. Then regenerate `schema.graphql` and the helm snapshots if they change, and run the tests.
 - [x] Setup PR only: remove the temporary `feat/blueprint-setup` trigger from `.github/workflows/helm-publish.yml` before merging. The triggers are `develop`, `project/*`, `v*.*.*` tags and `workflow_dispatch`; later changes are tested with `gh workflow run helm-publish.yml --ref` and the branch name.
 - [x] Switch banjo-utils (`pyproject.toml` rev) and banjo-action (workflow refs) back to release tags once their releases are out.
 
@@ -29,6 +29,8 @@ Open items from the project setup. Tick each one, or replace it with the reason 
 - [ ] Dragonfly operator in the cluster: `helm/values/operators/dragonfly.yaml` deploys Dragonfly for the cache and the Celery broker. tc-talos has the operator.
 - [ ] Two buckets: media (private, served through presigned URLs) and static (public read; the collect-static hook uploads to it). Add CORS only if a frontend fetches from them.
 - [ ] First admin user: run `./manage.py createsuperuser` once in each environment.
+- [ ] Helix write-back: `HAWK_HELIX_WRITER` stays `fake` (results are marked sent and never reach Helix) until Helix has the bulk-edit mutation (A3.1.1, `docs/helix-contract.md`). Then a Helix service account with the bulk-edit permission; `HELIX_BASE_DOMAIN` and `HELIX_EMAIL` in the deploy values, `HELIX_PASSWORD` in `extra-secrets` (on AWS an SSM SecureString and an ExternalSecret entry); `HAWK_HELIX_WRITER: pyhelix`.
+- [ ] Sentry alert rule for the "entities were ready for more than 24 hours and failed" error of `apps.runs.writeback`.
 
 ## tc-talos alpha
 
